@@ -48,3 +48,8 @@ else
     echo "   cd ~/грабер && ./check_word_password.sh"
 fi
 
+
+
+
+
+

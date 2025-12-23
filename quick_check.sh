@@ -44,3 +44,8 @@ if [ "$FOUND_ANY" = false ]; then
     echo "   cd ~/грабер && ./monitor_word_passwords.sh"
 fi
 
+
+
+
+
+

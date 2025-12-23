@@ -76,3 +76,8 @@ else
     echo "   - Или запустить: ./crack_fast.sh"
 fi
 
+
+
+
+
+

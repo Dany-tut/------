@@ -204,3 +204,8 @@ john --fork=2 --min-length=4 --max-length=6 hash.txt
 - Документация: https://www.openwall.com/john/doc/
 - Форум: https://www.openwall.com/lists/john-users/
 
+
+
+
+
+

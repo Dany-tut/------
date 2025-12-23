@@ -33,3 +33,8 @@ echo "   1. Извлечь хеш из RAR: rar2john файл.rar > hash.txt"
 echo "   2. Подбор пароля: john --wordlist=/usr/share/dict/words hash.txt"
 echo "   3. Показать найденные пароли: john --show hash.txt"
 
+
+
+
+
+

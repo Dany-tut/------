@@ -29,3 +29,8 @@ if [ -f "$LOG_FILE" ]; then
     tail -5 "$LOG_FILE"
 fi
 
+
+
+
+
+

@@ -82,3 +82,8 @@ echo "   - Показать пароль: john --show hash.txt"
 echo "   - Продолжить позже: john --restore"
 echo "   - Проверить прогресс: john --status"
 
+
+
+
+
+

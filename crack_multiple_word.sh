@@ -154,3 +154,8 @@ echo "   john --show word_hash_имя_файла_1.txt"
 echo "   john --show word_hash_имя_файла_2.txt"
 echo ""
 
+
+
+
+
+

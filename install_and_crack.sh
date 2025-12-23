@@ -94,3 +94,8 @@ echo "   - Брутфорс: john hash.txt"
 echo "   - С ограничением длины: john --min-length=4 --max-length=6 hash.txt"
 echo "   - Продолжить позже: john --restore"
 
+
+
+
+
+

@@ -115,3 +115,8 @@ file ~/Downloads/Put_k_ekzemplyaru_blanka_1.rar
 john --mask='?d?d?d?d' hash.txt  # для 4-значного пароля из цифр
 ```
 
+
+
+
+
+

@@ -58,3 +58,8 @@ echo ""
 echo "📋 Результат:"
 john --show "$HASH_FILE"
 
+
+
+
+
+

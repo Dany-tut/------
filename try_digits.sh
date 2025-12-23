@@ -37,3 +37,8 @@ else
     echo "   cd ~/грабер && ./alternative_methods.sh"
 fi
 
+
+
+
+
+

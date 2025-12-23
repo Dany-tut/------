@@ -52,3 +52,8 @@ echo "   - Попробуйте увеличить длину: john --format=RAR
 echo "   - Или полный брутфорс: john --format=RAR5 hash.txt"
 echo "   - Проверьте прогресс: john --status"
 
+
+
+
+
+

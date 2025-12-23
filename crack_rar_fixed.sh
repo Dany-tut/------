@@ -49,3 +49,8 @@ else
     echo "   - Продолжить: john --restore=rar_crack"
 fi
 
+
+
+
+
+

@@ -94,3 +94,8 @@ SQLite не работает на serverless функциях Vercel (read-only 
 **Для production:** Используйте Supabase + адаптируйте код под PostgreSQL
 
 
+
+
+
+
+

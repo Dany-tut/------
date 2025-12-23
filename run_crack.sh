@@ -32,3 +32,8 @@ echo "   - Попробуйте только цифры: john --format=RAR5 --in
 echo "   - Увеличьте длину: john --format=RAR5 --incremental=alnum --min-length=6 --max-length=8 hash.txt"
 echo "   - Проверьте прогресс: john --status"
 
+
+
+
+
+

@@ -55,3 +55,8 @@ else
     cat monitor_server.log
 fi
 
+
+
+
+
+

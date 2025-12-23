@@ -68,3 +68,8 @@ john --show hash.txt
 
 Смотрите файл `JOHN_RIPPER_GUIDE.md` для подробной документации.
 
+
+
+
+
+

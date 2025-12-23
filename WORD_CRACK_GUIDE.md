@@ -95,3 +95,8 @@ export PATH="/opt/homebrew/Cellar/john-jumbo/1.9.0_1/share/john:$PATH"
 - Использовать другой режим: `--incremental=alnum`
 - Использовать словарь: `--wordlist=словарь.txt`
 
+
+
+
+
+

@@ -55,3 +55,8 @@ john --show hash.txt
 - **Ограничить длину пароля:** `john --min-length=4 --max-length=6 hash.txt`
 - **Использовать несколько ядер:** `john --fork=4 hash.txt`
 
+
+
+
+
+

@@ -69,3 +69,8 @@ curl -X POST https://avalin-react.vercel.app/api/admin/login \
 **После пересборки проекта с правильными переменными всё должно заработать! 🎯**
 
 
+
+
+
+
+

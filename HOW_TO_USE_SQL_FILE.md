@@ -105,3 +105,8 @@ CREATE INDEX IF NOT EXISTS idx_functions_isActive ON functions("isActive");
 **Готово! После этого пересоберите проект и всё заработает! 🎉**
 
 
+
+
+
+
+

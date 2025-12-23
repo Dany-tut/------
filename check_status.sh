@@ -47,3 +47,8 @@ echo "   - Проверить статус: john --status"
 echo "   - Показать пароль: john --show hash.txt"
 echo "   - Проверить процесс: ps aux | grep john"
 
+
+
+
+
+

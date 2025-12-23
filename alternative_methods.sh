@@ -73,3 +73,8 @@ echo "🔄 Для продолжения прерванного процесса
 echo "   john --restore=digits_crack"
 echo ""
 
+
+
+
+
+
