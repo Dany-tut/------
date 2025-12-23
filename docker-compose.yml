@@ -1,0 +1,45 @@
+version: '3.8'
+
+services:
+  # Backend сервис
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: avalin-backend
+    ports:
+      - "3001:3001"
+    environment:
+      - JWT_SECRET=${JWT_SECRET:-your-secret-key-change-in-production}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD:-admin123}
+      - NODE_ENV=production
+    volumes:
+      # Сохраняем базу данных и загруженные файлы
+      - ./backend/database.db:/app/backend/database.db
+      - ./backend/uploads:/app/backend/uploads
+    restart: unless-stopped
+    networks:
+      - avalin-network
+
+  # Frontend сервис
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: avalin-frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+    networks:
+      - avalin-network
+
+networks:
+  avalin-network:
+    driver: bridge
+
+
+
+
+

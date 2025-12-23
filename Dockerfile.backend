@@ -1,0 +1,30 @@
+# Dockerfile для backend
+FROM node:20-alpine
+
+WORKDIR /app
+
+# Устанавливаем зависимости для better-sqlite3 (требует компиляции)
+RUN apk add --no-cache python3 make g++
+
+# Копируем package files
+COPY package*.json ./
+
+# Устанавливаем зависимости
+RUN npm ci
+
+# Копируем backend код
+COPY backend/ ./backend/
+
+# Создаем директорию для uploads
+RUN mkdir -p /app/backend/uploads
+
+# Открываем порт
+EXPOSE 3001
+
+# Запускаем backend
+CMD ["node", "backend/server.js"]
+
+
+
+
+

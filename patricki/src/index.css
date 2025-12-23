@@ -1,0 +1,58 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html {
+  width: 100%;
+  height: 100%;
+  /* Убираем отступы и заполняем весь экран */
+  margin: 0;
+  padding: 0;
+  /* Поддержка safe-area-inset для устройств с вырезами (iPhone X и новее) */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  overflow: hidden;
+  /* Предотвращаем скролл на iOS */
+  position: fixed;
+  width: 100%;
+  height: 100%;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow: hidden;
+  /* Заполняем весь экран */
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  /* Фон белый, чтобы не было черных полос */
+  background-color: #ffffff;
+  /* Предотвращаем скролл на iOS */
+  position: fixed;
+  overscroll-behavior: none;
+  /* Поддержка safe-area-inset */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+#root {
+  /* Используем 100% вместо vh/vw для правильной работы с safe-area */
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  /* Убираем любые отступы */
+  margin: 0;
+  padding: 0;
+  /* Фон для бесшовного отображения */
+  background-color: #ffffff;
+}
+

@@ -1,0 +1,457 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Кастомные классы для темной темы с черной палитрой */
+@layer utilities {
+  .dark-bg-card {
+    @apply dark:bg-[#0A0A0A];
+  }
+  .dark-bg-surface {
+    @apply dark:bg-[#111111];
+  }
+  .dark-border {
+    @apply dark:border-[#1A1A1A];
+  }
+  
+  /* Скрытие скроллбара */
+  .hide-scrollbar {
+    -ms-overflow-style: none;  /* IE и Edge */
+    scrollbar-width: none;  /* Firefox */
+  }
+  
+  .hide-scrollbar::-webkit-scrollbar {
+    display: none;  /* Chrome, Safari и Opera */
+  }
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  /* Плавные переходы для смены темы */
+  transition-property: background-color, color, border-color, box-shadow, fill, stroke, opacity, filter;
+  transition-duration: 0.4s;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+html {
+  /* Позволяем прокрутку под safe-area - контент может прокручиваться под челкой */
+  /* Не добавляем padding-top, чтобы контент начинался с самого верха */
+  background-color: #F9FAFB; /* Серый фон для pull-to-refresh в светлой теме (соответствует bg-gray-50) */
+  transition: background-color 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  /* Резервируем место для скроллбара, чтобы контент не дергался */
+  scrollbar-gutter: stable;
+}
+
+html.dark {
+  background-color: #000000; /* Черный фон для pull-to-refresh */
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  /* Safe area для iPhone - боковые отступы */
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  /* Контент начинается с самого верха (0), чтобы мог прокручиваться под safe-area */
+  padding-top: 0;
+  padding-bottom: 0; /* Убираем padding-bottom, чтобы не было белого поля */
+  /* Резервируем место для скроллбара, чтобы контент не дергался */
+  scrollbar-gutter: stable;
+}
+
+html.dark body {
+  background-color: #000000; /* Черный фон для pull-to-refresh */
+}
+
+#root {
+  min-height: 100vh;
+  /* Позволяем прокрутку под safe-area - контент может прокручиваться под челкой */
+  transition: background-color 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Frosted glass blur effect - интенсивный blur как на фото */
+.frosted-glass {
+  position: relative;
+  background-color: rgba(255, 255, 255, 0.65) !important;
+  backdrop-filter: blur(50px) saturate(200%) !important;
+  -webkit-backdrop-filter: blur(50px) saturate(200%) !important;
+  will-change: backdrop-filter;
+}
+
+/* Усиление эффекта для лучшей видимости */
+.frosted-glass::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(255, 255, 255, 0.1);
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* Fallback для браузеров без поддержки backdrop-filter */
+@supports not (backdrop-filter: blur(1px)) {
+  .frosted-glass {
+    background-color: rgba(255, 255, 255, 0.95) !important;
+  }
+}
+
+/* Убираем белые таблетки на ПК версии в header */
+@media (min-width: 768px) {
+  .header-tablet,
+  .header-cart {
+    background-color: transparent !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  
+  /* На десктопе категории с отступом 20px от header */
+  [data-filter-buttons] {
+    top: calc(64px + 20px + env(safe-area-inset-top)) !important;
+  }
+}
+
+/* Система скруглений: внешний уровень 18px, внутренние элементы пропорционально */
+/* Основные блоки/карточки: 18px */
+/* Кнопки и инпуты: 12px (18px * 2/3) */
+/* Маленькие элементы: 8px (18px * 4/9) */
+
+/* Глобальные стили для плавных переходов и скругления */
+button, 
+input[type="button"], 
+input[type="submit"],
+.btn {
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  border-radius: 12px !important;
+  overscroll-behavior: none !important;
+  touch-action: manipulation !important;
+}
+
+/* Предотвращение прокрутки при наведении на кнопки */
+button:hover,
+button:focus {
+  overscroll-behavior: none !important;
+}
+
+/* Плавные переходы для всех интерактивных элементов */
+* {
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+/* Блоки с белым фоном и скруглением */
+.bg-white,
+.bg-gray-50,
+.bg-gray-100 {
+  border-radius: 18px !important;
+}
+
+/* Замена rounded-lg на 18px */
+.rounded-lg {
+  border-radius: 18px !important;
+}
+
+/* Плавные переходы для карточек и блоков */
+.card,
+[class*="rounded"] {
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+/* Замена transition-colors на более плавные переходы */
+.transition-colors {
+  transition-property: background-color, color, border-color, box-shadow, fill, stroke !important;
+  transition-duration: 0.4s !important;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+/* Input и textarea с скруглением 12px */
+input[type="text"],
+input[type="email"],
+input[type="tel"],
+input[type="password"],
+textarea {
+  border-radius: 12px !important;
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+/* Убираем стрелочки у input[type="number"] */
+input[type="number"] {
+  border-radius: 12px !important;
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  -moz-appearance: textfield; /* Firefox */
+  appearance: textfield; /* Стандартное свойство */
+}
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none; /* Chrome, Safari, Edge */
+  appearance: none; /* Стандартное свойство */
+  margin: 0;
+}
+
+/* Маленькие элементы (badges, индикаторы): 8px */
+.rounded-sm,
+[class*="rounded"][class*="text-xs"],
+[class*="rounded"][class*="text-sm"]:not([class*="rounded-lg"]):not([class*="rounded-full"]) {
+  border-radius: 8px !important;
+}
+
+/* Анимация пунктирной границы по часовой стрелке */
+@keyframes dash-rotate {
+  0% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: -24;
+  }
+}
+
+/* Анимация нажатия для кнопок + и - */
+button:active:not(:disabled) {
+  transform: scale(0.9) !important;
+  transition: transform 0.1s ease-out !important;
+}
+
+/* Анимация смены чисел как у барабанов */
+.number-roll {
+  position: relative;
+  animation-duration: 0.3s;
+  animation-timing-function: ease-out;
+  animation-fill-mode: both;
+}
+
+.number-roll.up {
+  animation-name: roll-up;
+}
+
+.number-roll.down {
+  animation-name: roll-down;
+}
+
+@keyframes roll-up {
+  0% {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes roll-down {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+/* Анимация для чисел как у барабанов (Number Ticker) */
+.number-ticker {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  overflow: hidden;
+  position: relative;
+  vertical-align: baseline;
+  line-height: 1;
+  --duration: 0.4s;
+  --easing: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.number-ticker-static {
+  display: inline-block;
+  line-height: 1;
+}
+
+.number-ticker-item {
+  display: inline-flex;
+  align-items: center;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+  line-height: 1;
+}
+
+.number-ticker-col {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  position: relative;
+  line-height: 1;
+}
+
+/* Анимация для увеличения числа - снизу вверх */
+.number-ticker-col.inc {
+  top: 100%;
+  transform: translateY(-100%);
+  animation: number-ticker-increase var(--duration) var(--easing) forwards;
+  flex-direction: column-reverse;
+}
+
+@keyframes number-ticker-increase {
+  100% {
+    transform: translateY(0%);
+    top: 0;
+  }
+}
+
+/* Анимация для уменьшения числа - сверху вниз */
+.number-ticker-col.dec {
+  bottom: 0;
+  transform: translateY(0%);
+  animation: number-ticker-decrease var(--duration) var(--easing) forwards;
+  flex-direction: column;
+}
+
+@keyframes number-ticker-decrease {
+  100% {
+    top: 100%;
+    transform: translateY(-100%);
+  }
+}
+
+/* Для колонок без изменений */
+.number-ticker-col.none {
+  animation: none;
+}
+
+/* Поддержка prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  .number-ticker-col.inc,
+  .number-ticker-col.dec {
+    animation: none;
+  }
+}
+
+/* Анимация blur для цифр */
+@keyframes blur-in {
+  from {
+    filter: blur(8px);
+    -webkit-filter: blur(8px);
+  }
+  to {
+    filter: blur(0px);
+    -webkit-filter: blur(0px);
+  }
+}
+
+@keyframes blur-out {
+  from {
+    filter: blur(0px);
+    -webkit-filter: blur(0px);
+  }
+  to {
+    filter: blur(8px);
+    -webkit-filter: blur(8px);
+  }
+}
+
+.animated-digit-blur-in {
+  animation: blur-in 0.20s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.animated-digit-blur-out {
+  animation: blur-out 0.20s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+/* Скрытие scrollbar для горизонтального скролла на мобилке */
+.hide-scrollbar {
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE и Edge */
+}
+
+.hide-scrollbar::-webkit-scrollbar {
+  display: none; /* Chrome, Safari, Opera */
+}
+
+/* Поднимаем блок категорий выше к заголовку на мобилке */
+@media (max-width: 767px) {
+  [data-filter-buttons] {
+    margin-top: -20px !important;
+  }
+}
+
+/* Позиционирование точек с цифрами в категориях */
+/* На мобилке - внутри кнопки по центру, на ПК - над кнопкой */
+@media (min-width: 768px) {
+  [data-filter-buttons] {
+    padding-left: 1.5rem !important; /* Отступ слева на ПК */
+    padding-right: 1.5rem !important; /* Отступ справа на ПК */
+  }
+  
+  [data-filter-buttons] .category-badge {
+    top: -8px !important;
+    right: -8px !important;
+    transform: none !important; /* Убираем центрирование на ПК */
+  }
+  
+  /* Убираем градиентную маску на ПК */
+  [data-filter-buttons] > div.hide-scrollbar {
+    mask-image: none !important;
+    -webkit-mask-image: none !important;
+    padding-right: 8px !important;
+  }
+  
+  /* Убираем padding-right для цифры на ПК, так как она над кнопкой */
+  [data-filter-buttons] button {
+    padding-right: 1rem !important; /* Возвращаем стандартный padding на ПК */
+  }
+}
+
+/* Уменьшаем отступ снизу для кнопок навигации на мобилке */
+@media (max-width: 767px) {
+  .fixed-navigation {
+    padding-bottom: 0 !important;
+  }
+}
+
+/* Зеленый glow эффект для успешной отправки - слабое свечение вокруг галочки */
+.success-check-glow {
+  filter: drop-shadow(0 0 8px rgba(0, 255, 120, 0.22)) 
+          drop-shadow(0 0 16px rgba(0, 255, 120, 0.18))
+          drop-shadow(0 0 24px rgba(0, 255, 120, 0.13)) !important;
+  -webkit-filter: drop-shadow(0 0 8px rgba(0, 255, 120, 0.22)) 
+                  drop-shadow(0 0 16px rgba(0, 255, 120, 0.18))
+                  drop-shadow(0 0 24px rgba(0, 255, 120, 0.13)) !important;
+  animation: green-glow-pulse 2s ease-in-out infinite !important;
+  will-change: filter;
+  position: relative !important;
+  z-index: 1 !important;
+}
+
+.success-check-glow * {
+  filter: drop-shadow(0 0 8px rgba(0, 255, 120, 0.22)) 
+          drop-shadow(0 0 16px rgba(0, 255, 120, 0.18)) !important;
+  -webkit-filter: drop-shadow(0 0 8px rgba(0, 255, 120, 0.22)) 
+                  drop-shadow(0 0 16px rgba(0, 255, 120, 0.18)) !important;
+}
+
+@keyframes green-glow-pulse {
+  0%, 100% {
+    filter: drop-shadow(0 0 8px rgba(0, 255, 120, 0.22)) 
+            drop-shadow(0 0 16px rgba(0, 255, 120, 0.18))
+            drop-shadow(0 0 24px rgba(0, 255, 120, 0.13)) !important;
+    -webkit-filter: drop-shadow(0 0 8px rgba(0, 255, 120, 0.22)) 
+                    drop-shadow(0 0 16px rgba(0, 255, 120, 0.18))
+                    drop-shadow(0 0 24px rgba(0, 255, 120, 0.13)) !important;
+  }
+  50% {
+    filter: drop-shadow(0 0 12px rgba(0, 255, 120, 0.27)) 
+            drop-shadow(0 0 24px rgba(0, 255, 120, 0.22))
+            drop-shadow(0 0 36px rgba(0, 255, 120, 0.18)) !important;
+    -webkit-filter: drop-shadow(0 0 12px rgba(0, 255, 120, 0.27)) 
+                    drop-shadow(0 0 24px rgba(0, 255, 120, 0.22))
+                    drop-shadow(0 0 36px rgba(0, 255, 120, 0.18)) !important;
+  }
+}
