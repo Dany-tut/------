@@ -1,0 +1,122 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  transition-property: background-color, color, border-color, box-shadow, fill, stroke, opacity, filter;
+  transition-duration: 0.4s;
+  transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+html {
+  background-color: #F9FAFB;
+  transition: background-color 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  scrollbar-gutter: stable;
+}
+
+html.dark {
+  background-color: #000000;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  padding-top: 0;
+  padding-bottom: 0;
+  scrollbar-gutter: stable;
+}
+
+html.dark body {
+  background-color: #000000;
+}
+
+#root {
+  min-height: 100vh;
+  transition: background-color 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Предотвращение наложений блоков для страницы Авалин */
+.avalin-page {
+  position: relative;
+  width: 100%;
+  overflow-x: hidden;
+}
+
+.avalin-page section {
+  position: relative;
+  width: 100%;
+  margin-bottom: 2rem;
+}
+
+.avalin-page section:last-of-type {
+  margin-bottom: 0;
+}
+
+/* Убеждаемся, что блоки не наезжают друг на друга */
+.avalin-page .container {
+  position: relative;
+  z-index: 1;
+}
+
+.avalin-page [class*="rounded"] {
+  position: relative;
+  z-index: 0;
+  margin-bottom: 0;
+}
+
+/* Правильные отступы между блоками */
+.avalin-page .flex.flex-col > * + * {
+  margin-top: 2rem;
+}
+
+@media (min-width: 640px) {
+  .avalin-page .flex.flex-col > * + * {
+    margin-top: 3rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .avalin-page .flex.flex-col > * + * {
+    margin-top: 4rem;
+  }
+}
+
+/* Плавные переходы для всех интерактивных элементов */
+button, 
+input[type="button"], 
+input[type="submit"],
+.btn {
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  border-radius: 12px !important;
+  overscroll-behavior: none !important;
+  touch-action: manipulation !important;
+}
+
+/* Блоки с белым фоном и скруглением */
+.bg-white,
+.bg-gray-50,
+.bg-gray-100 {
+  border-radius: 18px !important;
+}
+
+.rounded-lg {
+  border-radius: 18px !important;
+}
+
+/* Input и textarea с скруглением 12px */
+input[type="text"],
+input[type="email"],
+input[type="tel"],
+input[type="password"],
+textarea {
+  border-radius: 12px !important;
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}

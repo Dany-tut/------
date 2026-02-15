@@ -14,8 +14,11 @@ type SortOption = 'date' | 'company' | 'date-desc' | 'company-desc';
 
 export function AdminQuotes() {
   const navigate = useNavigate();
-  const { projects, loadProjects, updateProjectStatus } = useAdminStore();
-  const [quotes, setQuotes] = useState(projects.filter(p => p.status === 'quote' || p.status === 'sent'));
+  const { projects, loadProjects, createProject, updateProjectStatus } = useAdminStore();
+  const [quotes, setQuotes] = useState(() => {
+    if (!projects || !Array.isArray(projects)) return [];
+    return projects.filter(p => p.status === 'quote' || p.status === 'sent');
+  });
   const [filteredQuotes, setFilteredQuotes] = useState(quotes);
   const [sortBy, setSortBy] = useState<SortOption>('date-desc');
   const [filterCompany, setFilterCompany] = useState('');
@@ -26,21 +29,31 @@ export function AdminQuotes() {
 
   useEffect(() => {
     const loadData = async () => {
-      // Задержка перед показом скелетона (300ms)
-      const skeletonTimeout = setTimeout(() => {
-        setShowSkeleton(true);
-      }, 300);
-      
-      setIsLoading(true);
-      await loadProjects();
-      setIsLoading(false);
-      clearTimeout(skeletonTimeout);
-      setShowSkeleton(false);
+      try {
+        // Задержка перед показом скелетона (300ms)
+        const skeletonTimeout = setTimeout(() => {
+          setShowSkeleton(true);
+        }, 300);
+        
+        setIsLoading(true);
+        await loadProjects();
+        setIsLoading(false);
+        clearTimeout(skeletonTimeout);
+        setShowSkeleton(false);
+      } catch (error) {
+        console.error('Ошибка загрузки данных:', error);
+        setIsLoading(false);
+        setShowSkeleton(false);
+      }
     };
     loadData();
   }, [loadProjects]);
 
   useEffect(() => {
+    if (!projects || !Array.isArray(projects)) {
+      setQuotes([]);
+      return;
+    }
     setQuotes(projects.filter(p => p.status === 'quote' || p.status === 'sent'));
   }, [projects]);
 
@@ -56,19 +69,29 @@ export function AdminQuotes() {
 
     // Сортировка
     filtered.sort((a, b) => {
-      switch (sortBy) {
-        case 'date':
-          return new Date(a.updatedAt || a.createdAt || '').getTime() - 
-                 new Date(b.updatedAt || b.createdAt || '').getTime();
-        case 'date-desc':
-          return new Date(b.updatedAt || b.createdAt || '').getTime() - 
-                 new Date(a.updatedAt || a.createdAt || '').getTime();
-        case 'company':
-          return (a.company || '').localeCompare(b.company || '');
-        case 'company-desc':
-          return (b.company || '').localeCompare(a.company || '');
-        default:
-          return 0;
+      try {
+        switch (sortBy) {
+          case 'date':
+            const dateA = a.updatedAt || a.createdAt;
+            const dateB = b.updatedAt || b.createdAt;
+            const timeA = dateA ? new Date(dateA).getTime() : 0;
+            const timeB = dateB ? new Date(dateB).getTime() : 0;
+            return timeA - timeB;
+          case 'date-desc':
+            const dateA2 = a.updatedAt || a.createdAt;
+            const dateB2 = b.updatedAt || b.createdAt;
+            const timeA2 = dateA2 ? new Date(dateA2).getTime() : 0;
+            const timeB2 = dateB2 ? new Date(dateB2).getTime() : 0;
+            return timeB2 - timeA2;
+          case 'company':
+            return (a.company || '').localeCompare(b.company || '');
+          case 'company-desc':
+            return (b.company || '').localeCompare(a.company || '');
+          default:
+            return 0;
+        }
+      } catch (e) {
+        return 0;
       }
     });
 
@@ -94,10 +117,17 @@ export function AdminQuotes() {
     navigate(`/admin/quotes/${token}`);
   };
 
-  const handleCreate = () => {
-    const availableProjects = projects.filter(p => p.status === 'draft' || p.status === 'sent');
+  const handleCreate = async () => {
+    let availableProjects = projects.filter(p => p.status === 'draft' || p.status === 'sent');
     if (availableProjects.length === 0) {
-      alert('Нет доступных проектов для создания КП');
+      try {
+        const token = await createProject();
+        await loadProjects();
+        navigate(`/admin/quotes/new`);
+      } catch (error) {
+        console.error('Ошибка создания проекта:', error);
+        alert(error instanceof Error ? error.message : 'Ошибка создания проекта');
+      }
       return;
     }
     navigate(`/admin/quotes/new`);
@@ -262,6 +292,7 @@ export function AdminQuotes() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 items-stretch">
             {filteredQuotes.map((quote) => {
+              if (!quote || !quote.token) return null;
               const functionsCount = quote.selectedFunctions?.length || 0;
               const isSelected = selectedQuotes.has(quote.token);
               
@@ -334,7 +365,7 @@ export function AdminQuotes() {
                     {/* Информация о функциях и стоимости - фиксированная высота */}
                     <p className="text-gray-900 dark:text-white mb-4 h-6 flex items-center">
                       <span className="font-semibold">{functionsCount} функций</span>{' '}
-                      <span className="font-bold">{formatPrice(quote.pricing.total)}</span>
+                      <span className="font-bold">{quote.pricing?.total !== undefined ? formatPrice(quote.pricing.total) : '-'}</span>
                     </p>
 
                     {/* Дата последнего изменения - фиксированная высота */}

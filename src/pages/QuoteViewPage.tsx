@@ -3,6 +3,9 @@ import { useParams } from 'react-router-dom';
 import { formatPrice } from '@/utils/pricing';
 import { useTheme } from '@/hooks/useTheme';
 import { Skeleton, SkeletonCard, SkeletonText } from '@/components/Skeleton';
+import { AddAttachmentsSection } from '@/components/AddAttachmentsSection';
+import { AttachmentsHistory } from '@/components/AttachmentsHistory';
+import { getFaviconUrl } from '@/utils/favicon';
 import type { ProjectRequest, CostCalculation } from '@/types';
 
 export function QuoteViewPage() {
@@ -25,11 +28,11 @@ export function QuoteViewPage() {
           setProject(projectData);
         }
 
-        // Загружаем функции
-        const functionsResponse = await fetch('/api/functions');
+        // Загружаем функции — только активные (как в админке с галочкой «Активна»)
+        const functionsResponse = await fetch('/api/functions?isActive=true');
         if (functionsResponse.ok) {
           const functionsData = await functionsResponse.json();
-          setFunctions(functionsData);
+          setFunctions(functionsData.filter((f: { isActive?: boolean }) => f.isActive !== false));
         }
 
         // Загружаем направления
@@ -218,13 +221,64 @@ export function QuoteViewPage() {
                       rel="noopener noreferrer"
                       className="flex items-center gap-2 text-blue-600 dark:text-blue-400 hover:underline break-all"
                     >
-                      <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
-                      </svg>
+                      <div className="flex-shrink-0 w-5 h-5 flex items-center justify-center rounded overflow-hidden bg-gray-100 dark:bg-gray-800">
+                        <img
+                          src={getFaviconUrl(link)}
+                          alt=""
+                          className="w-full h-full object-cover"
+                          onError={(e) => {
+                            const target = e.currentTarget;
+                            target.style.display = 'none';
+                            const parent = target.parentElement;
+                            if (parent) {
+                              parent.innerHTML = `
+                                <svg class="w-5 h-5 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                                </svg>
+                              `;
+                            }
+                          }}
+                        />
+                      </div>
                       <span>{link}</span>
                     </a>
                   ))}
                 </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Секция добавления дополнительных файлов/ссылок */}
+        {(project.status === 'sent' || project.status === 'in_work') && (
+          <div className="bg-white dark:bg-[#0A0A0A] rounded-lg shadow-sm border border-gray-200 dark:border-[#1A1A1A] p-6 mb-6">
+            <AddAttachmentsSection
+              token={project.token}
+              onAttachmentsAdded={async () => {
+                // Обновляем проект после добавления
+                const response = await fetch(`/api/projects/${project.token}`);
+                if (response.ok) {
+                  const projectData = await response.json();
+                  setProject(projectData);
+                }
+              }}
+              history={project.attachments.history || []}
+            />
+            {project.attachments.history && project.attachments.history.length > 0 && (
+              <div className="mt-8 pt-8 border-t border-gray-200 dark:border-[#1A1A1A]">
+                <AttachmentsHistory
+                  history={project.attachments.history}
+                  onRemove={async () => {
+                    // Обновляем проект после удаления
+                    const response = await fetch(`/api/projects/${project.token}`);
+                    if (response.ok) {
+                      const projectData = await response.json();
+                      setProject(projectData);
+                    }
+                  }}
+                  canRemove={true}
+                  token={project.token}
+                />
               </div>
             )}
           </div>
@@ -268,4 +322,3 @@ export function QuoteViewPage() {
     </div>
   );
 }
-

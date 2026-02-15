@@ -107,3 +107,13 @@ john --show hash.txt
 
 
 
+
+
+
+
+
+
+
+
+
+

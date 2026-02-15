@@ -43,7 +43,7 @@ export function AdminLogin() {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-black transition-colors">
-      <div className="bg-white dark:bg-[#0A0A0A] rounded-lg shadow-lg dark:shadow-gray-900 p-8 w-full max-w-md border dark:border-[#1A1A1A]">
+      <div className="modal-panel bg-white dark:bg-[#0A0A0A] rounded-[2rem] shadow-lg dark:shadow-gray-900 p-8 w-full max-w-md border dark:border-[#1A1A1A]">
         <h1 className="text-2xl font-bold mb-6 text-center text-black dark:text-white">
           Вход в админ-панель
         </h1>

@@ -9,6 +9,7 @@ interface AdminPageHeaderProps {
   onCopyLink?: () => void;
   onBack?: () => void;
   backLabel?: string;
+  rightContent?: React.ReactNode;
 }
 
 export function AdminPageHeader({
@@ -18,9 +19,10 @@ export function AdminPageHeader({
   onCopyLink,
   onBack,
   backLabel = 'Назад к списку',
+  rightContent,
 }: AdminPageHeaderProps) {
   return (
-    <div className="flex items-center justify-between mb-6" style={{ minHeight: '40px' }}>
+    <div className="flex items-center justify-between mb-2" style={{ minHeight: '40px' }}>
         <div className="flex items-center gap-4">
           {onBack && (
             <motion.button
@@ -57,6 +59,7 @@ export function AdminPageHeader({
           )}
         </div>
       <div className="flex items-center gap-2">
+        {rightContent}
         {onCopyLink && (
           <button
             onClick={onCopyLink}
@@ -72,4 +75,3 @@ export function AdminPageHeader({
     </div>
   );
 }
-

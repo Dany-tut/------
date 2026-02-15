@@ -25,10 +25,10 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(({
     <div
       ref={ref}
       className={`
-        bg-white dark:bg-[#0A0A0A] shadow-sm border border-gray-200 dark:border-[#1A1A1A]
-        ${hover ? 'hover:shadow-xl cursor-pointer dark:hover:shadow-2xl hover:scale-[1.02]' : ''}
+        bg-white dark:bg-[#0D0D0D] shadow-sm border border-gray-200 dark:border-white/15
+        ${hover ? 'hover:shadow-xl cursor-pointer dark:hover:shadow-2xl hover:scale-[1.02] dark:hover:shadow-[0_8px_32px_rgba(0,0,0,0.4)] card-hover-shadow-instant' : ''}
         ${onClick ? 'cursor-pointer' : ''}
-        transition-all duration-300
+        transition-all duration-300 dark:shadow-[0_4px_24px_rgba(0,0,0,0.25)]
         ${className}
       `}
       style={{

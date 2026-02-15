@@ -5,6 +5,8 @@ import { formatPrice } from '@/utils/pricing';
 import type { ProjectStatus } from '@/types';
 import { AdminTabs } from '@/components/admin/AdminTabs';
 import { StatusSelector } from '@/components/admin/StatusSelector';
+import { ConfirmDeleteModal } from '@/components/admin/ConfirmDeleteModal';
+import { InfoModal } from '@/components/admin/InfoModal';
 import { Skeleton, SkeletonTable } from '@/components/Skeleton';
 import { motion, AnimatePresence, LayoutGroup } from 'framer-motion';
 import { playTrashSound } from '@/utils/sounds';
@@ -19,62 +21,93 @@ const STATUS_LABELS: Record<ProjectStatus, string> = {
   contract: 'Договор',
 };
 
+type SortOption = 'date-desc' | 'date';
+
 export function AdminProjects() {
   const navigate = useNavigate();
-  const { projects, loadProjects, updateProjectStatus } = useAdminStore();
+  const { projects, loadProjects, createProject, deleteProject, updateProjectStatus } = useAdminStore();
   const [hasGeneratedProjects, setHasGeneratedProjects] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
   const [selectedProjects, setSelectedProjects] = useState<Set<string>>(new Set());
   const [isLoading, setIsLoading] = useState(false);
   const [showSkeleton, setShowSkeleton] = useState(false);
+  const [sortBy, setSortBy] = useState<SortOption>('date-desc');
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [infoModal, setInfoModal] = useState<{ isOpen: boolean; title: string; message: string; icon?: 'info' | 'warning' | 'error' }>({ isOpen: false, title: '', message: '', icon: 'error' });
+  const [filteredProjects, setFilteredProjects] = useState(() => {
+    if (!projects || !Array.isArray(projects)) return [];
+    return projects;
+  });
 
   useEffect(() => {
     const loadData = async () => {
-      // Задержка перед показом скелетона (300ms)
-      const skeletonTimeout = setTimeout(() => {
-        setShowSkeleton(true);
-      }, 300);
-      
-      setIsLoading(true);
-      await loadProjects();
-      
-      // Автоматически создаем 10 тестовых проектов один раз
-      if (!hasGeneratedProjects) {
-        try {
-          const adminToken = localStorage.getItem('admin_token');
-          const response = await fetch('/api/admin/generate-test-projects', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${adminToken}`,
-            },
-            body: JSON.stringify({ count: 10 }),
-          });
-          
-          if (response.ok) {
-            setHasGeneratedProjects(true);
-            await loadProjects(); // Перезагружаем список проектов
-          }
-        } catch (error) {
-          console.error('Ошибка генерации тестовых проектов:', error);
-          // Не показываем ошибку пользователю, просто логируем
-        }
+      try {
+        // Задержка перед показом скелетона (300ms)
+        const skeletonTimeout = setTimeout(() => {
+          setShowSkeleton(true);
+        }, 300);
+        
+        setIsLoading(true);
+        await loadProjects();
+        
+        // Автоматическая генерация тестовых проектов отключена
+        // Для создания тестовых проектов используйте кнопку в админке
+        
+        setIsLoading(false);
+        clearTimeout(skeletonTimeout);
+        setShowSkeleton(false);
+      } catch (error) {
+        console.error('Ошибка загрузки данных:', error);
+        setIsLoading(false);
+        setShowSkeleton(false);
       }
-      
-      setIsLoading(false);
-      clearTimeout(skeletonTimeout);
-      setShowSkeleton(false);
     };
     loadData();
   }, [loadProjects, hasGeneratedProjects]);
+
+  // Фильтрация и сортировка проектов
+  useEffect(() => {
+    if (!projects || !Array.isArray(projects)) {
+      setFilteredProjects([]);
+      return;
+    }
+    let filtered = [...projects];
+
+    // Сортировка по дате
+    filtered.sort((a, b) => {
+      try {
+        switch (sortBy) {
+          case 'date-desc':
+            const dateB = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+            const dateA = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+            return dateA - dateB;
+          case 'date':
+            const dateA2 = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+            const dateB2 = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+            return dateA2 - dateB2;
+          default:
+            return 0;
+        }
+      } catch (e) {
+        return 0;
+      }
+    });
+
+    setFilteredProjects(filtered);
+  }, [projects, sortBy]);
 
   const handleView = (token: string) => {
     navigate(`/admin/projects/${token}`);
   };
 
-  const handleCreate = () => {
-    // TODO: Реализовать создание проекта
-    alert('Функция создания проекта будет реализована');
+  const handleCreate = async () => {
+    try {
+      const token = await createProject();
+      navigate(`/admin/quotes/${token}`);
+    } catch (error) {
+      console.error('Ошибка создания проекта:', error);
+      setInfoModal({ isOpen: true, title: 'Ошибка', message: error instanceof Error ? error.message : 'Ошибка создания проекта', icon: 'error' });
+    }
   };
 
   const handleStatusChange = async (token: string, status: ProjectStatus) => {
@@ -84,7 +117,7 @@ export function AdminProjects() {
       // Если статус изменен на 'quote', проект автоматически появится во вкладке КП
     } catch (error) {
       console.error('Ошибка изменения статуса:', error);
-      alert('Ошибка изменения статуса');
+      setInfoModal({ isOpen: true, title: 'Ошибка', message: 'Ошибка изменения статуса', icon: 'error' });
     }
   };
 
@@ -101,15 +134,22 @@ export function AdminProjects() {
     });
   };
 
-  const handleDeleteSelected = async () => {
+  const handleDeleteClick = () => {
     if (selectedProjects.size === 0) return;
-    
     playTrashSound();
-    if (confirm(`Удалить ${selectedProjects.size} проект(ов)?`)) {
-      // TODO: Реализовать удаление проектов
-      alert('Функция удаления проектов будет реализована');
+    setShowDeleteModal(true);
+  };
+
+  const handleConfirmDelete = async () => {
+    try {
+      for (const token of selectedProjects) {
+        await deleteProject(token);
+      }
       setSelectedProjects(new Set());
       setIsEditMode(false);
+    } catch (error) {
+      console.error('Ошибка удаления проектов:', error);
+      setInfoModal({ isOpen: true, title: 'Ошибка', message: error instanceof Error ? error.message : 'Ошибка удаления проектов', icon: 'error' });
     }
   };
 
@@ -150,6 +190,18 @@ export function AdminProjects() {
             }}
           />
           <div className="flex flex-wrap items-center gap-3 relative z-10">
+            <div className="flex items-center gap-2">
+              <label className="text-sm font-medium text-gray-700 dark:text-gray-300">Сортировка по дате:</label>
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as SortOption)}
+                className="px-3 py-2 border border-gray-300 dark:border-[#1A1A1A] rounded-lg bg-white dark:bg-[#0A0A0A] text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                style={{ borderRadius: '10px', height: 40 }}
+              >
+                <option value="date-desc">Новые сначала</option>
+                <option value="date">Старые сначала</option>
+              </select>
+            </div>
             <div className="ml-auto flex items-center gap-2">
               <motion.button
                 onClick={() => {
@@ -183,7 +235,7 @@ export function AdminProjects() {
               </motion.button>
               {isEditMode && selectedProjects.size > 0 && (
                 <button
-                  onClick={handleDeleteSelected}
+                  onClick={handleDeleteClick}
                   className="px-4 py-2 bg-red-600 text-white font-medium hover:bg-red-700 transition-colors"
                   style={{ borderRadius: '10px', height: 40 }}
                 >
@@ -227,25 +279,26 @@ export function AdminProjects() {
             </thead>
             <LayoutGroup>
             <tbody>
-              {projects.map((project) => {
-                const isSelected = selectedProjects.has(project.token);
-                
-                return (
-                  <motion.tr 
+              {filteredProjects && filteredProjects.length > 0 ? (
+                filteredProjects.map((project) => {
+                  if (!project || !project.token) return null;
+                  const isSelected = selectedProjects.has(project.token);
+                  
+                  return (
+                    <motion.tr 
                     key={project.token} 
                     layout
                     className={`border-t border-gray-200 dark:border-[#1A1A1A] ${
                       isSelected 
                         ? 'bg-blue-50 dark:bg-blue-900/20' 
                         : 'hover:bg-gray-50 dark:hover:bg-[#1F1F1F] dark:hover:border-[#3A3A3A]'
-                    } ${!isEditMode ? 'cursor-pointer' : ''}`}
+                    } cursor-pointer`}
                     onClick={(e) => {
-                      if (!isEditMode) {
-                        const target = e.target as HTMLElement;
-                        // Не переходим, если клик был на StatusSelector или его дочерних элементах
-                        if (target.closest('[data-status-selector]')) {
-                          return;
-                        }
+                      const target = e.target as HTMLElement;
+                      if (target.closest('[data-status-selector]')) return;
+                      if (isEditMode) {
+                        handleToggleSelect(project.token);
+                      } else {
                         handleView(project.token);
                       }
                     }}
@@ -324,9 +377,22 @@ export function AdminProjects() {
                         className="px-4 py-3 text-gray-900 dark:text-white font-medium"
                         transition={{ layout: { duration: 0.3, ease: [0.16, 1, 0.3, 1] } }}
                       >
-                        {project.createdAt
-                          ? new Date(project.createdAt).toLocaleDateString('ru-RU')
-                          : '-'}
+                        {project.createdAt ? (() => {
+                          try {
+                            const date = new Date(project.createdAt);
+                            if (isNaN(date.getTime())) return '-';
+                            return (
+                              <div className="flex flex-col">
+                                <span>{date.toLocaleDateString('ru-RU')}</span>
+                                <span className="text-xs text-gray-500 dark:text-gray-400">
+                                  {date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}
+                                </span>
+                              </div>
+                            );
+                          } catch (e) {
+                            return '-';
+                          }
+                        })() : '-'}
                       </motion.td>
                       <motion.td 
                         layout
@@ -347,7 +413,7 @@ export function AdminProjects() {
                         className="px-4 py-3 text-gray-900 dark:text-white font-medium"
                         transition={{ layout: { duration: 0.3, ease: [0.16, 1, 0.3, 1] } }}
                       >
-                        {formatPrice(project.pricing.total)}
+                        {project.pricing?.total !== undefined ? formatPrice(project.pricing.total) : '-'}
                       </motion.td>
                       <motion.td 
                         layout
@@ -433,15 +499,38 @@ export function AdminProjects() {
                       />
                     </div>
                   </motion.td>
-                </motion.tr>
-                );
-              })}
+                    </motion.tr>
+                  );
+                })
+              ) : (
+                <tr>
+                  <td colSpan={isEditMode ? 8 : 7} className="px-4 py-8 text-center text-gray-500 dark:text-gray-400">
+                    Нет проектов
+                  </td>
+                </tr>
+              )}
             </tbody>
             </LayoutGroup>
           </table>
           )}
         </div>
       </div>
+
+      <ConfirmDeleteModal
+        isOpen={showDeleteModal}
+        onClose={() => setShowDeleteModal(false)}
+        onConfirm={handleConfirmDelete}
+        count={selectedProjects.size}
+        message="проект(ов)"
+      />
+
+      <InfoModal
+        isOpen={infoModal.isOpen}
+        onClose={() => setInfoModal(prev => ({ ...prev, isOpen: false }))}
+        title={infoModal.title}
+        message={infoModal.message}
+        icon={infoModal.icon}
+      />
     </div>
   );
 }

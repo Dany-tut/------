@@ -1,26 +1,101 @@
 import { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
-import type { FunctionCategory, FunctionItem, SelectedFunction } from '@/types';
+import type { FunctionCategory, FunctionItem, SelectedFunction, AddonGroup } from '@/types';
 import { AnimatedNumber } from './AnimatedNumber';
 import { useTheme } from '@/hooks/useTheme';
+import { playChipPopSound } from '@/utils/sounds';
 
-interface FilterButtonsProps {
-  selectedCategory: FunctionCategory | 'all';
-  onSelect: (category: FunctionCategory | 'all') => void;
-  functions?: FunctionItem[];
-  selectedFunctions?: SelectedFunction[];
+const ADDON_GROUP_LABELS: Record<AddonGroup | 'all', string> = {
+  all: 'Все',
+  extra: 'Доп функционал',
+  interior: 'Интерьеры',
+  environment: 'Экстерьеры',
+};
+
+const CHIP_STAGGER_DELAY = 0.06;
+const CHIP_POP_SOUND_DELAY_MS = 70;
+
+function AddonChip({
+  group,
+  index,
+  selectedAddonGroup,
+  onSelect,
+  label,
+}: {
+  group: AddonGroup | 'all';
+  index: number;
+  selectedAddonGroup: AddonGroup | 'all';
+  onSelect: (g: AddonGroup | 'all') => void;
+  label: string;
+}) {
+  const { theme } = useTheme();
+  const hasPlayedSound = useRef(false);
+  const isDark = theme === 'dark';
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (!hasPlayedSound.current) {
+        hasPlayedSound.current = true;
+        playChipPopSound();
+      }
+    }, index * CHIP_POP_SOUND_DELAY_MS);
+    return () => clearTimeout(t);
+  }, [index]);
+
+  const isActive = selectedAddonGroup === group;
+  return (
+    <motion.button
+      type="button"
+      onClick={() => onSelect(group)}
+      initial={{ opacity: 0, x: -20, scale: 0.85 }}
+      animate={{ opacity: 1, x: 0, scale: 1 }}
+      transition={{
+        type: 'spring',
+        stiffness: 400,
+        damping: 24,
+        delay: index * CHIP_STAGGER_DELAY,
+      }}
+      className={`
+        flex-shrink-0 px-4 py-2 rounded-full text-sm font-medium transition-colors whitespace-nowrap
+        ${isActive
+          ? 'bg-gray-900 dark:bg-white text-white dark:text-black'
+          : 'bg-gray-100 dark:bg-white/5 text-gray-700 dark:text-white hover:bg-gray-200 dark:hover:bg-white/10'
+        }
+      `}
+      style={{
+        height: '44px',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        ...(isDark && !isActive && { border: '1px solid rgba(255,255,255,0.14)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)' }),
+        ...(isDark && isActive && { boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.12)' }),
+      }}
+    >
+      {label}
+    </motion.button>
+  );
 }
 
-const FILTERS: Array<{ value: FunctionCategory | 'all'; label: string }> = [
-  { value: 'all', label: 'Все категории' },
+interface FilterButtonsProps {
+  selectedCategory: FunctionCategory | 'tariffs';
+  onSelect: (category: FunctionCategory | 'tariffs') => void;
+  functions?: FunctionItem[];
+  selectedFunctions?: SelectedFunction[];
+  selectedPackageId?: string;
+  /** Чипсы групп допов: показываются в той же линии справа от «Допы» только при selectedCategory === 'addons' */
+  selectedAddonGroup?: AddonGroup | 'all';
+  onAddonGroupSelect?: (group: AddonGroup | 'all') => void;
+  /** При true отключает внутренние отступы — выравнивание по левому краю блока (контейнер снаружи даёт px-4/px-6) */
+  alignWithBlock?: boolean;
+}
+
+const FILTERS: Array<{ value: FunctionCategory | 'tariffs'; label: string }> = [
+  { value: 'tariffs', label: 'Тарифы' },
   { value: 'base', label: 'Базовый функционал' },
-  { value: 'interface', label: 'Интерфейс' },
-  { value: 'interiors', label: 'Интерьеры' },
   { value: 'equipment', label: 'Оборудование' },
   { value: 'addons', label: 'Допы' },
 ];
 
-export function FilterButtons({ selectedCategory, onSelect, functions = [], selectedFunctions = [] }: FilterButtonsProps) {
+export function FilterButtons({ selectedCategory, onSelect, functions = [], selectedFunctions = [], selectedPackageId, selectedAddonGroup = 'all', onAddonGroupSelect, alignWithBlock = false }: FilterButtonsProps) {
   const { theme } = useTheme();
   const [clickedButton, setClickedButton] = useState<string | null>(null);
   const [isMobile, setIsMobile] = useState(false);
@@ -61,15 +136,15 @@ export function FilterButtons({ selectedCategory, onSelect, functions = [], sele
   }, [selectedCategory, isMobile]);
   
   // Подсчитываем количество выбранных функций в каждой категории
-  const getSelectedCountInCategory = (category: FunctionCategory | 'all'): number => {
-    if (category === 'all') {
-      return selectedFunctions.length;
+  const getSelectedCountInCategory = (category: FunctionCategory | 'tariffs'): number => {
+    if (category === 'tariffs') {
+      return selectedPackageId ? 1 : 0;
     }
     const selectedFunctionIds = new Set(selectedFunctions.map(sf => sf.functionId));
     return functions.filter(f => f.category === category && selectedFunctionIds.has(f.id)).length;
   };
 
-  const handleClick = (category: FunctionCategory | 'all') => {
+  const handleClick = (category: FunctionCategory | 'tariffs') => {
     // Магнетизм только на мобилке
     if (isMobile) {
       setClickedButton(category);
@@ -77,7 +152,7 @@ export function FilterButtons({ selectedCategory, onSelect, functions = [], sele
     }
     onSelect(category);
   };
-  
+
   return (
     <div 
       data-filter-buttons
@@ -92,34 +167,19 @@ export function FilterButtons({ selectedCategory, onSelect, functions = [], sele
         zIndex: 60, // Выше header (z-50), чтобы точки были поверх подложки
       }}
     >
-      {/* Blur подложка для мобилки - такой же стиль как на ПК с затуханием сверху и снизу */}
-      <div 
-        className="absolute pointer-events-none block md:hidden"
-        style={{
-          top: '-24px',
-          left: '-16px',
-          right: '-16px',
-          bottom: '-24px',
-          backdropFilter: 'blur(20px) saturate(180%)',
-          WebkitBackdropFilter: 'blur(20px) saturate(180%)',
-          // Плавное затухание сверху и снизу, как в header
-          maskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.15) 3%, rgba(0,0,0,0.3) 6%, rgba(0,0,0,0.5) 10%, rgba(0,0,0,0.7) 15%, rgba(0,0,0,0.9) 20%, black 30%, black 70%, rgba(0,0,0,0.9) 80%, rgba(0,0,0,0.7) 85%, rgba(0,0,0,0.5) 90%, rgba(0,0,0,0.3) 94%, rgba(0,0,0,0.15) 97%, transparent 100%)',
-          WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.15) 3%, rgba(0,0,0,0.3) 6%, rgba(0,0,0,0.5) 10%, rgba(0,0,0,0.7) 15%, rgba(0,0,0,0.9) 20%, black 30%, black 70%, rgba(0,0,0,0.9) 80%, rgba(0,0,0,0.7) 85%, rgba(0,0,0,0.5) 90%, rgba(0,0,0,0.3) 94%, rgba(0,0,0,0.15) 97%, transparent 100%)',
-          zIndex: -1,
-        }}
-      />
       <div 
         ref={containerRef}
-        className="flex flex-nowrap gap-2 md:flex-wrap md:gap-3 overflow-x-auto md:overflow-visible relative z-10 hide-scrollbar" 
+        className="flex flex-nowrap gap-2 md:flex-wrap md:gap-3 relative z-10 hide-scrollbar items-center" 
         style={{ 
-          overflowX: 'auto', // Горизонтальный скролл разрешен
-          overflowY: 'hidden', // Блокируем вертикальный скролл
-          WebkitOverflowScrolling: 'touch',
-          touchAction: 'pan-x', // Разрешаем только горизонтальный свайп
-          paddingTop: '8px', 
-          paddingBottom: '8px', // Добавляем padding снизу для предотвращения растягивания
-          paddingLeft: isMobile ? '16px' : '0', // На мобилке добавляем padding слева для фиксации
-          paddingRight: '0', // Убираем padding справа, чтобы элементы уходили за край
+          // На десктопе overflow: visible, иначе свечение кнопки «Тарифы» обрезается
+          overflowX: isMobile ? 'auto' : 'visible',
+          overflowY: isMobile ? 'hidden' : 'visible',
+          WebkitOverflowScrolling: isMobile ? 'touch' : undefined,
+          touchAction: isMobile ? 'pan-x' : undefined,
+          paddingTop: '16px',
+          paddingBottom: '16px',
+          paddingLeft: alignWithBlock ? 0 : (isMobile ? '24px' : '20px'),
+          paddingRight: alignWithBlock ? 0 : (isMobile ? '24px' : '20px'),
           // Градиентная маска для fade эффекта слева и справа на мобилке (по 5px с каждой стороны от края экрана)
           maskImage: isMobile ? 'linear-gradient(to right, transparent 0%, rgba(0,0,0,0.3) 2px, rgba(0,0,0,0.7) 4px, black 5px, black calc(100% - 5px), rgba(0,0,0,0.7) calc(100% - 4px), rgba(0,0,0,0.3) calc(100% - 2px), transparent 100%)' : undefined,
           WebkitMaskImage: isMobile ? 'linear-gradient(to right, transparent 0%, rgba(0,0,0,0.3) 2px, rgba(0,0,0,0.7) 4px, black 5px, black calc(100% - 5px), rgba(0,0,0,0.7) calc(100% - 4px), rgba(0,0,0,0.3) calc(100% - 2px), transparent 100%)' : undefined,
@@ -132,6 +192,7 @@ export function FilterButtons({ selectedCategory, onSelect, functions = [], sele
           const selectedCount = getSelectedCountInCategory(filter.value);
           const isActive = selectedCategory === filter.value;
           const isClicked = clickedButton === filter.value;
+          const isTariffs = filter.value === 'tariffs';
           
           // На ПК используем обычную кнопку, на мобилке - motion.button с анимацией
           const buttonProps = isMobile ? {
@@ -170,6 +231,27 @@ export function FilterButtons({ selectedCategory, onSelect, functions = [], sele
 
           const ButtonComponent = isMobile ? motion.button : 'button';
           
+          const isDark = theme === 'dark';
+          // Стили для кнопки "Тарифы" — градиент + glass-бордер в тёмной теме
+          const tariffsButtonStyle = isTariffs ? {
+            color: 'white',
+            border: isDark ? '1px solid rgba(255,255,255,0.22)' : 'none',
+            boxShadow: isActive
+              ? (isDark ? '0 0 0 1px rgba(255,255,255,0.25), inset 0 1px 0 rgba(255,255,255,0.1)' : '0 0 0 1px rgba(139, 92, 246, 0.35)')
+              : (isDark ? 'inset 0 1px 0 rgba(255,255,255,0.08)' : '0 1px 2px rgba(79, 70, 229, 0.2)'),
+          } : {};
+
+          // Glass-стиль для неактивных категорий в тёмной теме — не сливаются с фоном
+          const glassInactiveStyle = isDark && !isTariffs && !isActive ? {
+            background: 'rgba(255,255,255,0.06)',
+            border: '1px solid rgba(255,255,255,0.14)',
+            boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+          } : {};
+          const glassActiveStyle = isDark && !isTariffs && isActive ? {
+            border: '1px solid rgba(255,255,255,0.25)',
+            boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.08)',
+          } : {};
+
           return (
             <ButtonComponent
               key={filter.value}
@@ -179,28 +261,36 @@ export function FilterButtons({ selectedCategory, onSelect, functions = [], sele
                 }
               }}
               onClick={() => handleClick(filter.value)}
+              data-tariffs-btn={isTariffs || undefined}
+              data-active={isActive || undefined}
               className={`
                 px-4 py-2 text-sm md:text-base font-medium whitespace-nowrap flex-shrink-0 relative
-                  ${
+                ${isTariffs ? 'font-semibold tariffs-filter-btn' : ''}
+                ${
+                  !isTariffs && (
                     isActive
                       ? 'bg-gray-900 dark:bg-white text-white dark:text-black'
-                      : 'bg-gray-100 dark:bg-[#0A0A0A] text-gray-700 dark:text-white hover:bg-gray-200 dark:hover:bg-[#111111]'
-                  }
+                      : 'bg-gray-100 dark:bg-transparent text-gray-700 dark:text-white hover:bg-gray-200 dark:hover:bg-white/10'
+                  )
+                }
               `}
               style={{ 
                 borderRadius: '12px',
                 zIndex: 1,
                 position: 'relative',
-                paddingRight: selectedCount > 0 ? '40px' : undefined, // Увеличенный отступ для цифры на мобилке
-                transition: isMobile ? undefined : 'all 0.4s cubic-bezier(0.4, 0, 0.2, 1)', // Стандартный transition на ПК
-                // Убираем тень у всех кнопок категорий
-                boxShadow: 'none',
-                // На ПК выравниваем все кнопки по одной линии с одинаковой высотой
+                backdropFilter: 'blur(6px)',
+                WebkitBackdropFilter: 'blur(6px)',
+                paddingRight: selectedCount > 0 ? '40px' : undefined,
+                transition: isTariffs ? 'none' : (isMobile ? undefined : 'all 0.4s cubic-bezier(0.4, 0, 0.2, 1)'),
+                boxShadow: isTariffs ? undefined : 'none',
                 ...(isMobile ? {} : {
                   display: 'flex',
                   alignItems: 'center',
-                  height: '44px', // Фиксированная высота на ПК
+                  height: '44px',
                 }),
+                ...tariffsButtonStyle,
+                ...glassInactiveStyle,
+                ...glassActiveStyle,
               }}
               {...buttonProps}
             >
@@ -237,6 +327,29 @@ export function FilterButtons({ selectedCategory, onSelect, functions = [], sele
             </ButtonComponent>
           );
         })}
+        {/* Чипсы групп допов — в той же линии справа от «Допы», анимация появления слева направо */}
+        {selectedCategory === 'addons' && onAddonGroupSelect && (
+          <>
+            <motion.div
+              className="flex-shrink-0 w-px h-6 mx-1 hidden md:block"
+              style={{ background: theme === 'dark' ? 'rgba(255,255,255,0.15)' : 'rgb(229, 231, 235)' }}
+              aria-hidden
+              initial={{ opacity: 0, scaleX: 0 }}
+              animate={{ opacity: 1, scaleX: 1 }}
+              transition={{ duration: 0.2 }}
+            />
+            {(['all', 'extra', 'interior', 'environment'] as const).map((group, index) => (
+              <AddonChip
+                key={group}
+                group={group}
+                index={index}
+                selectedAddonGroup={selectedAddonGroup}
+                onSelect={onAddonGroupSelect}
+                label={ADDON_GROUP_LABELS[group]}
+              />
+            ))}
+          </>
+        )}
       </div>
     </div>
   );

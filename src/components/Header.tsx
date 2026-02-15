@@ -13,15 +13,24 @@ export function Header() {
   const location = useLocation();
   const { theme, toggleTheme } = useTheme();
   
-  const selectedCount = currentProject?.selectedFunctions.length || 0;
-  const total = currentProject?.pricing.total || 0;
+  const hasPackage = !!currentProject?.selectedPackageId;
+  const functionsCount = currentProject?.selectedFunctions.length || 0;
+  const total = currentProject?.pricing.subtotal ?? currentProject?.pricing.total ?? 0;
+  // Текст корзины: «Пакет + N функций», «Пакет» или «N функций»
+  const cartLabel =
+    hasPackage && functionsCount > 0
+      ? `Пакет + ${functionsCount} ${functionsCount === 1 ? 'функция' : functionsCount < 5 ? 'функции' : 'функций'}`
+      : hasPackage
+        ? 'Пакет'
+        : functionsCount === 1
+          ? '1 функция'
+          : functionsCount < 5
+            ? `${functionsCount} функции`
+            : `${functionsCount} функций`;
   
   // Проверяем, есть ли страница успеха в DOM
   const [hasSuccessPageElement, setHasSuccessPageElement] = useState(false);
-  
-  // Отслеживание скролла для плавного расширения подложки
-  const [scrollProgress, setScrollProgress] = useState(0);
-  
+
   useEffect(() => {
     if (currentStep === 4) {
       const checkSuccessPage = () => {
@@ -35,75 +44,71 @@ export function Header() {
       setHasSuccessPageElement(false);
     }
   }, [currentStep]);
-  
-  // Отслеживание скролла для плавного соединения с категориями
+
+  // Показывать корзину только на шагах 3, 4, но не на странице успеха
+  const showCart = currentStep > 2 && currentStep < 5 && !hasSuccessPageElement;
+  const isClientPage = location.pathname.startsWith('/quote');
+
+  // Как в админке: блюр расширяется при скролле и соединяется с блоком категорий
+  const [scrollProgress, setScrollProgress] = useState(0);
   useEffect(() => {
+    if (!isClientPage) return;
     const handleScroll = () => {
       const filterButtons = document.querySelector('[data-filter-buttons]');
       if (!filterButtons) {
         setScrollProgress(0);
         return;
       }
-      
-      const filterButtonsRect = filterButtons.getBoundingClientRect();
+      const rect = filterButtons.getBoundingClientRect();
       const headerHeight = 64;
-      const distanceToFilters = filterButtonsRect.top - headerHeight;
-      
-      // Максимальное расстояние для расширения (примерно высота категорий)
-      const maxDistance = 100;
-      
-      // Прогресс от 0 до 1: 0 = далеко, 1 = соединены
-      const progress = Math.max(0, Math.min(1, 1 - (distanceToFilters / maxDistance)));
+      const distance = rect.top - headerHeight;
+      const maxDistance = 120;
+      const progress = Math.max(0, Math.min(1, 1 - distance / maxDistance));
       setScrollProgress(progress);
     };
-    
     window.addEventListener('scroll', handleScroll);
-    handleScroll(); // Вызываем сразу для начального состояния
-    
+    handleScroll();
     return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
-  
-  // Показывать корзину только на шагах 3, 4, но не на странице успеха
-  const showCart = currentStep > 2 && currentStep < 5 && !hasSuccessPageElement;
-  const isClientPage = location.pathname.startsWith('/quote');
-  
-  // Вычисляем высоту подложки в зависимости от прогресса скролла
-  // Расширяем до размера категорий с учетом отступа (20px отступ + примерно 60-80px высота категорий)
-  const maxExtension = 100; // Максимальное расширение вниз до категорий (20px отступ + 80px категории)
-  // Используем easing функцию для более плавного расширения
-  const easedProgress = scrollProgress < 0.5 
-    ? 2 * scrollProgress * scrollProgress 
+  }, [isClientPage]);
+
+  const maxExtension = 120;
+  const easedProgress = scrollProgress < 0.5
+    ? 2 * scrollProgress * scrollProgress
     : 1 - Math.pow(-2 * scrollProgress + 2, 2) / 2;
-  const overlayHeight = 64 + (easedProgress * maxExtension); // От 64px до 164px
+  const overlayHeight = 64 + easedProgress * maxExtension;
 
   return (
-    <header 
-      className="fixed left-0 right-0 z-50"
-      style={{
-        top: 0,
-        minHeight: '64px',
-        paddingTop: 0,
-        marginTop: 0,
-        display: 'flex',
-        alignItems: 'center',
-      }}
-    >
-      {/* Подложка с размытием для ПК версии - плавно расширяется при скролле */}
-      <div 
-        className="absolute hidden md:block pointer-events-none"
+    <>
+      {/* Один цельный блюр от шапки до категорий: без цветного градиента, нейтральный тон */}
+      <div
+        className="fixed left-0 right-0 top-0 pointer-events-none hidden md:block"
         style={{
-          top: 0,
-          left: 0,
-          right: 0,
           height: `${overlayHeight}px`,
-          backdropFilter: 'blur(20px) saturate(180%)',
-          WebkitBackdropFilter: 'blur(20px) saturate(180%)',
-          // Всегда используем плавное затухание внизу, без резкого края
+          zIndex: 40,
+          left: '2px',
+          right: '2px',
+          backdropFilter: 'blur(30px) saturate(200%)',
+          WebkitBackdropFilter: 'blur(30px) saturate(200%)',
+          background: theme === 'dark'
+            ? 'linear-gradient(to bottom, rgba(0,0,0,0.5) 0%, rgba(0,0,0,0.25) 70%, transparent 100%)'
+            : 'linear-gradient(to bottom, rgba(255,255,255,0.6) 0%, rgba(255,255,255,0.3) 70%, transparent 100%)',
           maskImage: 'linear-gradient(to bottom, black 0%, black 70%, rgba(0,0,0,0.9) 80%, rgba(0,0,0,0.7) 85%, rgba(0,0,0,0.5) 90%, rgba(0,0,0,0.3) 94%, rgba(0,0,0,0.15) 97%, transparent 100%)',
           WebkitMaskImage: 'linear-gradient(to bottom, black 0%, black 70%, rgba(0,0,0,0.9) 80%, rgba(0,0,0,0.7) 85%, rgba(0,0,0,0.5) 90%, rgba(0,0,0,0.3) 94%, rgba(0,0,0,0.15) 97%, transparent 100%)',
           transition: 'height 0.4s cubic-bezier(0.4, 0, 0.2, 1)',
         }}
+        aria-hidden
       />
+      <header
+        className="fixed left-0 right-0 z-50"
+        style={{
+          top: 0,
+          minHeight: '64px',
+          paddingTop: 0,
+          marginTop: 0,
+          display: 'flex',
+          alignItems: 'center',
+        }}
+      >
       <div className="max-w-7xl mx-auto px-4 md:px-6 flex items-center justify-between w-full relative z-10">
         {/* Единая таблетка для логотипа и индикатора шагов на мобилке, только логотип на ПК */}
         <div
@@ -114,7 +119,7 @@ export function Header() {
               : 'rgba(255, 255, 255, 0.7)',
             backdropFilter: 'blur(20px) saturate(180%)',
             WebkitBackdropFilter: 'blur(20px) saturate(180%)',
-            paddingLeft: '22px',
+            paddingLeft: 0,
             paddingRight: '22px',
           }}
         >
@@ -124,10 +129,10 @@ export function Header() {
             className={`font-bold text-xl md:text-2xl whitespace-nowrap transition-colors ${
               theme === 'dark' ? 'text-white' : 'text-black'
             }`}
-          >
-            Avalin
-          </Link>
-          
+        >
+          Avalin
+        </Link>
+        
           {/* Тумблер переключения темы */}
           <button
             onClick={(e) => {
@@ -201,41 +206,43 @@ export function Header() {
         {/* Pill-контейнер для корзины и стоимости - показывается только на шагах 3, 4, скрыт на мобилке для шагов 3 и 4 */}
         {currentProject && showCart && (
           <div className="p-6 -m-6">
-            <div 
+          <div 
               className={`px-4 py-2 md:px-6 md:py-3 rounded-full hidden md:flex items-center gap-2 md:gap-3 ml-auto header-cart`}
-              style={{
+            style={{
                 backgroundColor: theme === 'dark' 
                   ? 'rgba(31, 41, 55, 0.7)' 
                   : 'rgba(255, 255, 255, 0.7)',
-                backdropFilter: 'blur(20px) saturate(180%)',
-                WebkitBackdropFilter: 'blur(20px) saturate(180%)',
-              }}
-            >
-              <div className="w-8 h-8 md:w-10 md:h-10">
-                <Lottie
-                  animationData={cartAnimation}
-                  loop={true}
+              backdropFilter: 'blur(20px) saturate(180%)',
+              WebkitBackdropFilter: 'blur(20px) saturate(180%)',
+              minWidth: '280px',
+            }}
+          >
+            <div className="w-8 h-8 md:w-10 md:h-10 flex-shrink-0">
+              <Lottie
+                animationData={cartAnimation}
+                loop={true}
                   style={{ 
                     width: '100%', 
                     height: '100%',
                     filter: theme === 'dark' ? 'invert(1)' : 'none',
                   }}
-                />
-              </div>
-              <span className={`text-sm md:text-base font-medium transition-colors ${
+              />
+            </div>
+              <span className={`text-sm md:text-base font-medium transition-colors flex-shrink-0 ${
                 theme === 'dark' ? 'text-white' : 'text-black'
-              }`}>
-                <AnimatedNumber value={selectedCount} direction="up" /> {selectedCount === 1 ? 'функция' : selectedCount < 5 ? 'функции' : 'функций'}
-              </span>
-              <span className={`text-sm md:text-base font-semibold transition-colors ${
+              }`} style={{ minWidth: '11.5rem' }}>
+                {cartLabel}
+            </span>
+              <span className={`text-sm md:text-base font-semibold transition-colors tabular-nums ${
                 theme === 'dark' ? 'text-white' : 'text-black'
-              }`}>
+              }`} style={{ minWidth: '10rem', fontVariantNumeric: 'tabular-nums' }}>
                 Итого: <AnimatedNumber value={formatPrice(total)} direction="up" />
-              </span>
+            </span>
             </div>
           </div>
         )}
       </div>
-    </header>
+      </header>
+    </>
   );
 }

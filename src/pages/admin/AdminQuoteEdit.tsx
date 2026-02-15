@@ -11,6 +11,7 @@ import { Skeleton, SkeletonCard } from '@/components/Skeleton';
 import { playAddSound, playRemoveSound, playTrashSound } from '@/utils/sounds';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { ProjectRequest, CostCalculation, ProjectStatus } from '@/types';
+import { AIAnalysisBlock } from '@/components/admin/AIAnalysisBlock';
 
 export function AdminQuoteEdit() {
   const { token } = useParams<{ token: string }>();
@@ -155,20 +156,20 @@ export function AdminQuoteEdit() {
       sf.functionId === functionId ? { ...sf, qty: validQty } : sf
     );
     
+    const subtotal = updatedFunctions.reduce((sum, sf) => {
+      const func = functions.find(f => f.id === sf.functionId);
+      return sum + (func ? func.priceRub * sf.qty : 0);
+    }, 0);
+    
     const updatedProject = {
       ...project,
       selectedFunctions: updatedFunctions,
       pricing: {
-        ...project.pricing,
-        subtotal: updatedFunctions.reduce((sum, sf) => {
-          const func = functions.find(f => f.id === sf.functionId);
-          return sum + (func ? func.priceRub * sf.qty : 0);
-        }, 0),
+        ...(project.pricing || {}),
+        subtotal,
+        total: subtotal,
       },
     };
-    
-    // Пересчитываем pricing
-    updatedProject.pricing.total = updatedProject.pricing.subtotal;
     
     setProject(updatedProject);
     
@@ -206,19 +207,20 @@ export function AdminQuoteEdit() {
     
     const updatedFunctions = (project?.selectedFunctions || []).filter(sf => sf.functionId !== functionId);
     
+    const subtotal = updatedFunctions.reduce((sum, sf) => {
+      const func = functions.find(f => f.id === sf.functionId);
+      return sum + (func ? func.priceRub * sf.qty : 0);
+    }, 0);
+    
     const updatedProject = {
       ...project,
       selectedFunctions: updatedFunctions,
       pricing: {
-        ...project.pricing,
-        subtotal: updatedFunctions.reduce((sum, sf) => {
-          const func = functions.find(f => f.id === sf.functionId);
-          return sum + (func ? func.priceRub * sf.qty : 0);
-        }, 0),
+        ...(project.pricing || {}),
+        subtotal,
+        total: subtotal,
       },
     };
-    
-    updatedProject.pricing.total = updatedProject.pricing.subtotal;
     
     setProject(updatedProject);
     
@@ -375,7 +377,7 @@ export function AdminQuoteEdit() {
                     <div className="flex justify-between items-center">
                       <div>
                         <h3 className="font-semibold text-gray-900 dark:text-white">{p.projectTitle || 'Без названия'}</h3>
-                        <p className="text-sm text-gray-700 dark:text-gray-400">{p.company} • {formatPrice(p.pricing.total)}</p>
+                        <p className="text-sm text-gray-700 dark:text-gray-400">{p.company} • {p.pricing?.total !== undefined ? formatPrice(p.pricing.total) : '-'}</p>
                       </div>
                       <svg className="w-5 h-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
@@ -421,6 +423,17 @@ export function AdminQuoteEdit() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Левая часть: Калькулятор */}
           <div className="space-y-6">
+            {/* Блок анализа AI */}
+            {project && (
+              <AIAnalysisBlock
+                project={project}
+                onApplyRecommendations={(params) => {
+                  setCalculatorParams(params);
+                  recalculateCosts(params);
+                }}
+              />
+            )}
+
             <div className="bg-white dark:bg-[#0A0A0A] rounded-lg shadow-sm border border-gray-200 dark:border-[#1A1A1A] p-6">
               <h2 className="text-xl font-semibold mb-6 text-gray-900 dark:text-white">Калькулятор проекта</h2>
               
@@ -666,8 +679,6 @@ export function AdminQuoteEdit() {
               {(() => {
                 const CATEGORY_LABELS: Record<string, string> = {
                   base: 'Базовый функционал',
-                  interface: 'Интерфейс',
-                  interiors: 'Интерьеры',
                   equipment: 'Оборудование',
                   addons: 'Допы',
                 };
@@ -682,7 +693,7 @@ export function AdminQuoteEdit() {
                 }, {} as Record<string, typeof selectedFunctions>);
 
                 return (
-                  <div className="space-y-3 max-h-[600px] overflow-y-auto">
+                  <div className="space-y-3 max-h-[600px] overflow-y-auto overflow-x-hidden hide-scrollbar">
                     {Object.entries(grouped).map(([category, categoryFunctions]) => (
                       <div key={category} className="space-y-2">
                         <h3 className="text-xs font-semibold text-gray-700 dark:text-gray-400 uppercase tracking-wide">
@@ -695,7 +706,7 @@ export function AdminQuoteEdit() {
                               className="flex flex-col p-2 border border-gray-200 dark:border-[#1A1A1A] rounded-lg hover:bg-gray-50 dark:hover:bg-[#1F1F1F] dark:hover:border-[#3A3A3A] transition-colors relative"
                               style={{ borderRadius: '10px' }}
                             >
-                              <div className="flex-1 min-w-0 mb-2 pr-6">
+                              <div className="flex-1 min-w-0 mb-2">
                                 <p className="font-medium text-gray-900 dark:text-white text-xs truncate mb-0.5">{func.title}</p>
                                 <p className="text-xs text-gray-600 dark:text-gray-500 line-clamp-2">{func.shortDescription || func.fullDescription}</p>
                               </div>
@@ -778,94 +789,6 @@ export function AdminQuoteEdit() {
                                 </div>
                               </div>
 
-                              {/* Иконка удаления - в правом верхнем углу */}
-                              <motion.button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleRemoveFunction(func.id);
-                                }}
-                                onMouseEnter={() => setHoveredDeleteId(func.id)}
-                                onMouseLeave={() => setHoveredDeleteId(null)}
-                                className="absolute top-1 right-1 p-1 rounded-lg transition-colors"
-                                title="Удалить"
-                                style={{ width: '20px', height: '20px' }}
-                              >
-                                <AnimatePresence mode="wait">
-                                  {hoveredDeleteId === func.id ? (
-                                    <motion.div
-                                      key="cross"
-                                      initial={{ rotate: -90, opacity: 0 }}
-                                      animate={{ rotate: 0, opacity: 1 }}
-                                      exit={{ rotate: 90, opacity: 0 }}
-                                      transition={{ duration: 0.2, ease: [0.4, 0, 0.2, 1] }}
-                                      style={{
-                                        position: 'absolute',
-                                        width: '18px',
-                                        height: '18px',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        top: '50%',
-                                        left: '50%',
-                                        transform: 'translate(-50%, -50%)',
-                                      }}
-                                    >
-                                      <svg
-                                        className="w-4 h-4"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        viewBox="0 0 24 24"
-                                        style={{
-                                          strokeWidth: 2.5,
-                                          color: '#dc2626',
-                                        }}
-                                      >
-                                        <path
-                                          strokeLinecap="round"
-                                          strokeLinejoin="round"
-                                          d="M6 18L18 6M6 6l12 12"
-                                        />
-                                      </svg>
-                                    </motion.div>
-                                  ) : (
-                                    <motion.div
-                                      key="trash"
-                                      initial={{ rotate: 90, opacity: 0 }}
-                                      animate={{ rotate: 0, opacity: 1 }}
-                                      exit={{ rotate: -90, opacity: 0 }}
-                                      transition={{ duration: 0.2, ease: [0.4, 0, 0.2, 1] }}
-                                      style={{
-                                        position: 'absolute',
-                                        width: '18px',
-                                        height: '18px',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        top: '50%',
-                                        left: '50%',
-                                        transform: 'translate(-50%, -50%)',
-                                      }}
-                                    >
-                                      <svg
-                                        className="w-4 h-4"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        viewBox="0 0 24 24"
-                                        style={{
-                                          strokeWidth: 2,
-                                          color: '#f87171',
-                                        }}
-                                      >
-                                        <path
-                                          strokeLinecap="round"
-                                          strokeLinejoin="round"
-                                          d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                                        />
-                                      </svg>
-                                    </motion.div>
-                                  )}
-                                </AnimatePresence>
-                              </motion.button>
                             </div>
                           ))}
                         </div>

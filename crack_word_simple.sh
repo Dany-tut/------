@@ -63,3 +63,13 @@ john --show "$HASH_FILE"
 
 
 
+
+
+
+
+
+
+
+
+
+

@@ -60,3 +60,13 @@ john --show hash.txt
 
 
 
+
+
+
+
+
+
+
+
+
+

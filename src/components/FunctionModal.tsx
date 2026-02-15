@@ -22,8 +22,7 @@ export function FunctionModal({ functionItem, onClose }: FunctionModalProps) {
   );
   const isInCart = !!existingItem;
   
-  // Можно добавлять любые карточки без ограничений
-  const canAddNewItem = true;
+  const canAddNewItem = (currentProject?.selectedFunctions.length ?? 0) < 10 || !!existingItem;
 
   // Закрытие модального окна по Escape
   useEffect(() => {
@@ -41,28 +40,19 @@ export function FunctionModal({ functionItem, onClose }: FunctionModalProps) {
   }, [onClose]);
 
   const handleAdd = () => {
-    if (quantity >= 2 && quantity <= 10) {
-      // Проверяем, можно ли добавить новый товар
-      if (!canAddNewItem) {
-        return; // Не добавляем, если уже 10 товаров в корзине
-      }
-      playAddSound();
-      addFunctionWithQty(functionItem.id, quantity);
-      onClose();
-    }
+    if (!canAddNewItem || quantity < 2 || quantity > 10) return;
+    playAddSound();
+    addFunctionWithQty(functionItem.id, quantity);
+    onClose();
   };
 
   const handleQuantityChange = (newQty: number) => {
-    if (newQty >= 2 && newQty <= 10) {
-      // Определяем направление анимации и воспроизводим звук
-      if (newQty > quantity) {
-        setAnimationDirection('up');
-        playAddSound();
-      } else if (newQty < quantity) {
-        setAnimationDirection('down');
-        playRemoveSound();
-      }
-      setQuantity(newQty);
+    const v = Math.max(2, Math.min(10, newQty));
+    if (v !== quantity) {
+      setAnimationDirection(v > quantity ? 'up' : 'down');
+      if (v > quantity) playAddSound();
+      else playRemoveSound();
+      setQuantity(v);
     }
   };
 
@@ -77,8 +67,7 @@ export function FunctionModal({ functionItem, onClose }: FunctionModalProps) {
       onClick={onClose}
     >
       <div
-        className="bg-white dark:bg-[#0A0A0A] max-w-2xl w-full max-h-[90vh] overflow-y-auto"
-        style={{ borderRadius: '10px' }}
+        className="modal-panel bg-white dark:bg-[#0A0A0A] max-w-2xl w-full max-h-[90vh] overflow-y-auto hide-scrollbar rounded-[2rem]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Превью */}
@@ -230,7 +219,7 @@ export function FunctionModal({ functionItem, onClose }: FunctionModalProps) {
                     e.preventDefault();
                     e.stopPropagation();
                   }}
-                  className="px-6 py-3 rounded-lg font-medium transition-colors bg-gray-900 dark:bg-white text-white dark:text-black shadow-lg dark:shadow-white/20 overflow-hidden"
+                  className="w-full px-6 py-3 rounded-lg font-medium transition-colors bg-gray-900 dark:bg-white text-white dark:text-black shadow-lg dark:shadow-white/20 overflow-hidden"
                   style={{ 
                     borderRadius: '12px',
                     ...addButtonEffect.getButtonStyle(),

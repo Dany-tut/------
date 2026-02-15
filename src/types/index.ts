@@ -7,10 +7,22 @@ export type ProductDirection = {
 };
 
 // Категории функционала
-export type FunctionCategory = 'base' | 'interface' | 'interiors' | 'equipment' | 'addons';
+export type FunctionCategory = 'base' | 'equipment' | 'addons';
+
+// Подкатегории допов для группировки чипсами
+export type AddonGroup = 'extra' | 'interior' | 'environment';
 
 // Теги для фильтрации
 export type FunctionTag = 'presentation' | 'show' | 'sale';
+
+// Данные ценообразования для карточки допа (часы, себестоимость, расходы, стоимость продажи)
+export type AddonPricing = {
+  hoursLabel?: string; // "18 часов", "8 дней", "0", "0.5 / точка"
+  costPerPackage?: number; // Стоимость за пакет
+  margin30?: number; // Погрешность 30%
+  operatingExpenses?: number; // Опер расходы
+  preliminaryCost?: number; // Предвар себестоимость
+};
 
 // Элемент функционала/услуги
 export type FunctionItem = {
@@ -21,6 +33,10 @@ export type FunctionItem = {
   category: FunctionCategory;
   tags: FunctionTag[];
   priceRub: number;
+  /** Для допов: часы, себестоимость, расходы — отображаются на карточке */
+  addonPricing?: AddonPricing;
+  /** Группа допа для фильтра чипсами: Доп функционал / Визуал внутри здания / Визуал окружения */
+  addonGroup?: AddonGroup;
   previewMedia?: string; // URL изображения/GIF/видео
   isActive: boolean;
   createdAt?: string;
@@ -43,6 +59,17 @@ export type AttachmentFile = {
   type: string;
   size: number;
   url: string;
+};
+
+// История добавления файлов/ссылок
+export type AttachmentHistoryItem = {
+  id: string;
+  type: 'file' | 'link';
+  data: AttachmentFile | string; // AttachmentFile для файла, string для ссылки
+  addedAt: string;
+  addedBy: 'client' | 'admin';
+  removedAt?: string;
+  removedBy?: 'client' | 'admin';
 };
 
 // Расчеты себестоимости для КП
@@ -92,9 +119,12 @@ export type ProjectRequest = {
   attachments: {
     files: AttachmentFile[];
     links: string[];
+    history?: AttachmentHistoryItem[]; // История добавлений
   };
   // Расчеты себестоимости (для КП)
   costCalculation?: CostCalculation;
+  // Выбранный тарифный пакет (приоритет над отдельными функциями)
+  selectedPackageId?: string;
 };
 
 // Настройки расчета цены

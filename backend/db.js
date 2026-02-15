@@ -36,11 +36,16 @@ if (USE_POSTGRES) {
     connectionString: DATABASE_URL,
   };
   
-  // Добавляем SSL настройки для Supabase (отключаем проверку сертификата)
+  // SSL настройки для Supabase
+  // Можно включить проверку сертификата через переменную окружения SSL_REJECT_UNAUTHORIZED=true
+  // По умолчанию для Supabase проверка отключена (для совместимости)
+  // Для production рекомендуется включить проверку (SSL_REJECT_UNAUTHORIZED=true)
   if (isSupabase) {
+    const enableSSLVerification = process.env.SSL_REJECT_UNAUTHORIZED === 'true';
     poolConfig.ssl = { 
-      rejectUnauthorized: false 
+      rejectUnauthorized: enableSSLVerification // true = проверять сертификат, false = не проверять
     };
+    console.log('SSL verification:', enableSSLVerification ? 'ENABLED (secure)' : 'DISABLED (for compatibility)');
   }
   
   console.log('Creating PostgreSQL pool. Supabase:', isSupabase, 'SSL:', poolConfig.ssl);
@@ -138,4 +143,3 @@ if (USE_POSTGRES) {
 
 export default db;
 export { USE_POSTGRES };
-

@@ -28,9 +28,20 @@ export function FixedNavigation({
   const { currentProject, currentStep } = useProjectStore();
   const { theme } = useTheme();
   
-  const selectedCount = currentProject?.selectedFunctions.length || 0;
-  const total = currentProject?.pricing.total || 0;
-  const hasItems = selectedCount > 0;
+  const hasPackage = !!currentProject?.selectedPackageId;
+  const functionsCount = currentProject?.selectedFunctions.length || 0;
+  const total = currentProject?.pricing.subtotal ?? currentProject?.pricing.total ?? 0;
+  const hasItems = hasPackage || functionsCount > 0;
+  const cartLabel =
+    hasPackage && functionsCount > 0
+      ? `Пакет + ${functionsCount} ${functionsCount === 1 ? 'функция' : functionsCount < 5 ? 'функции' : 'функций'}`
+      : hasPackage
+        ? 'Пакет'
+        : functionsCount === 1
+          ? '1 функция'
+          : functionsCount < 5
+            ? `${functionsCount} функции`
+            : `${functionsCount} функций`;
   const continueButtonEffect = useHoverRadialEffect(!continueDisabled);
   
   // Проверяем, есть ли страница успеха в DOM
@@ -59,24 +70,27 @@ export function FixedNavigation({
         {/* Левая часть: Корзина и стоимость - показываем на мобилке для шага 3, на ПК всегда если есть элементы */}
         <div className="flex items-center gap-2">
           {!shouldHideCart && currentProject && (
-            <div className={`flex items-center gap-4 md:gap-6 ${currentStep === 3 ? 'hidden md:flex' : hasItems ? 'flex' : 'hidden'}`}>
-              <div className="flex items-center gap-2">
-                <div className="w-5 h-5 md:w-6 md:h-6">
+            <div
+              className={`flex items-center gap-4 md:gap-6 px-4 py-2 md:px-5 md:py-2.5 border border-gray-300 dark:border-white/20 rounded-xl ${currentStep === 3 ? 'hidden md:flex' : hasItems ? 'flex' : 'hidden'} bg-white dark:bg-[#1a1a1a]`}
+              style={{ minHeight: '44px', minWidth: '260px' }}
+            >
+              <div className="flex items-center gap-2 flex-shrink-0">
+                <div className="w-5 h-5 md:w-6 md:h-6 flex-shrink-0">
                   <Lottie
                     animationData={cartAnimation}
                     loop={true}
-                    style={{ 
-                      width: '100%', 
+                    style={{
+                      width: '100%',
                       height: '100%',
                       filter: theme === 'dark' ? 'invert(1)' : 'none',
                     }}
                   />
                 </div>
-                <span className="text-sm md:text-base font-medium text-black dark:text-white">
-                  <AnimatedNumber value={selectedCount} direction="up" /> {selectedCount === 1 ? 'функция' : selectedCount < 5 ? 'функции' : 'функций'}
+                <span className="text-sm md:text-base font-medium text-black dark:text-white" style={{ minWidth: '11rem' }}>
+                  {cartLabel}
                 </span>
               </div>
-              <div className="text-sm md:text-base font-semibold text-black dark:text-white">
+              <div className="text-sm md:text-base font-semibold text-black dark:text-white tabular-nums flex-shrink-0" style={{ minWidth: '9.5rem', fontVariantNumeric: 'tabular-nums' }}>
                 Итого: <AnimatedNumber value={formatPrice(total)} direction="up" />
               </div>
             </div>
@@ -103,7 +117,7 @@ export function FixedNavigation({
               e.preventDefault();
               e.stopPropagation();
             }}
-            className="px-4 py-2 md:px-6 md:py-3 border border-gray-300 dark:border-[#1A1A1A] font-medium hover:bg-gray-50 dark:hover:bg-[#111111] transition-colors text-sm md:text-base bg-white dark:bg-[#0A0A0A] text-black dark:text-white"
+            className="px-4 py-2 md:px-6 md:py-3 border font-medium transition-colors text-sm md:text-base bg-white dark:bg-[#1a1a1a] text-black dark:text-white border-gray-300 dark:border-white/20 hover:bg-gray-50 dark:hover:bg-[#252525]"
             style={{
               borderRadius: '12px',
               overscrollBehavior: 'none',
@@ -138,8 +152,8 @@ export function FixedNavigation({
               w-[145px] md:w-[145px]
               ${
                 continueDisabled
-                  ? 'bg-gray-100 dark:bg-[#0A0A0A] text-gray-300 dark:text-gray-600 cursor-not-allowed'
-                  : 'bg-black dark:bg-white text-white dark:text-black font-semibold'
+                  ? 'bg-gray-100 dark:bg-[#1a1a1a] text-gray-300 dark:text-gray-400 cursor-not-allowed border border-transparent dark:border-white/20'
+                  : 'bg-black dark:bg-white text-white dark:text-black font-semibold dark:border dark:border-white/30'
               }
             `}
             style={{
@@ -147,12 +161,13 @@ export function FixedNavigation({
               minHeight: '44px',
               margin: 0,
               padding: '0.5rem 1rem',
-              ...(continueDisabled ? {} : {
+              ...(continueDisabled && theme === 'dark' && { boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05)' }),
+              ...(!continueDisabled ? {
                 ...continueButtonEffect.getButtonStyle(),
                 backgroundColor: theme === 'dark' ? '#FFFFFF' : '#000000',
                 color: theme === 'dark' ? '#000000' : '#FFFFFF',
                 background: theme === 'dark' ? '#FFFFFF' : '#000000',
-              }),
+              } : {}),
             }}
           >
             {currentStep === 3 ? (
@@ -160,26 +175,26 @@ export function FixedNavigation({
                 <span className="relative z-10 flex items-center gap-2 md:hidden">
                   <svg
                     className={`w-5 h-5 ${theme === 'dark' ? 'text-black' : 'text-white'}`}
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"
-                    />
-                  </svg>
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"
+                />
+              </svg>
                   <AnimatedNumber value={formatPrice(total)} direction="up" />
-                </span>
+              </span>
                 <span className="relative z-10 hidden md:inline">{continueLabel}</span>
               </>
             ) : (
               <span className="relative z-10">{continueLabel}</span>
             )}
-          </button>
-        )}
+              </button>
+          )}
         </div>
       </div>
     </div>

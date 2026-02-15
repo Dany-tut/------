@@ -13,10 +13,40 @@ services:
       - JWT_SECRET=${JWT_SECRET:-your-secret-key-change-in-production}
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:-admin123}
       - NODE_ENV=production
+      - USE_POSTGRES=${USE_POSTGRES:-false}
+      - DATABASE_URL=${DATABASE_URL:-}
+      - SSL_REJECT_UNAUTHORIZED=${SSL_REJECT_UNAUTHORIZED:-false}
     volumes:
       # Сохраняем базу данных и загруженные файлы
       - ./backend/database.db:/app/backend/database.db
       - ./backend/uploads:/app/backend/uploads
+    restart: unless-stopped
+    networks:
+      - avalin-network
+
+  # AI сервер
+  ai-server:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: avalin-ai-server
+    command: ["node", "backend/ai-server.js"]
+    ports:
+      - "3002:3002"
+    environment:
+      - NODE_ENV=production
+      - AI_SERVER_PORT=3002
+      - USE_POSTGRES=${USE_POSTGRES:-false}
+      - DATABASE_URL=${DATABASE_URL:-}
+      - SSL_REJECT_UNAUTHORIZED=${SSL_REJECT_UNAUTHORIZED:-false}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - HUGGINGFACE_API_KEY=${HUGGINGFACE_API_KEY:-}
+    volumes:
+      # Используем ту же базу данных
+      - ./backend/database.db:/app/backend/database.db
+      - ./backend/uploads:/app/backend/uploads
+    depends_on:
+      - backend
     restart: unless-stopped
     networks:
       - avalin-network
@@ -31,6 +61,7 @@ services:
       - "80:80"
     depends_on:
       - backend
+      - ai-server
     restart: unless-stopped
     networks:
       - avalin-network
@@ -38,13 +69,3 @@ services:
 networks:
   avalin-network:
     driver: bridge
-
-
-
-
-
-
-
-
-
-

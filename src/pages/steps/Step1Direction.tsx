@@ -109,8 +109,8 @@ export function Step1Direction() {
 
   return (
     <div className="space-y-6">
-      <div className="text-center mb-8">
-        <h1 className="text-2xl md:text-3xl font-bold mb-4 text-black dark:text-white">
+      <div className="mb-0 md:mb-8" style={{ minHeight: '60px', marginBottom: 0 }}>
+        <h1 className="text-2xl md:text-3xl font-bold mb-0 md:mb-4 text-black dark:text-white" style={{ marginBottom: 0 }}>
           {selectedDirection ? `Вы выбрали ${selectedDirection.title}` : 'Выберите направление проекта'}
         </h1>
       </div>
@@ -203,6 +203,14 @@ export function Step1Direction() {
                   borderTopRightRadius: '18px',
                 }}
               >
+                {/* Обёртка изображений — размытие применяется сразу при hover, без задержки backdrop-filter */}
+                <div
+                  className="absolute inset-0"
+                  style={{
+                    filter: showDescription ? 'blur(12px)' : 'blur(0)',
+                    transition: 'filter 0.12s ease-out',
+                  }}
+                >
                 {/* Для карточек с альтернативными изображениями используем два изображения с плавным переходом */}
                 {direction.id === '1' || direction.id === '2' || direction.id === '3' ? (
                   <>
@@ -299,6 +307,7 @@ export function Step1Direction() {
                     )}
                   </>
                 )}
+                </div>
                 
                 {/* Квадрат с галочкой в верхнем левом углу */}
                 {isSelected && (
@@ -335,44 +344,25 @@ export function Step1Direction() {
                   </div>
                 )}
                 
-                {/* Описание поверх изображения с progressive blur вверх (при hover или выборе) */}
-                {showDescription && (
-                  <div 
-                    className="absolute bottom-0 left-0 right-0 z-20"
-                    style={{
-                      padding: '1rem',
-                      paddingTop: '2rem',
-                      borderBottomLeftRadius: '18px',
-                      borderBottomRightRadius: '18px',
-                      background: theme === 'dark'
-                        ? 'linear-gradient(to top, rgba(0, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0.6) 50%, rgba(0, 0, 0, 0.3) 80%, rgba(0, 0, 0, 0) 100%)'
-                        : 'linear-gradient(to top, rgba(31, 31, 31, 0.5) 0%, rgba(31, 31, 31, 0.3) 50%, rgba(31, 31, 31, 0.1) 80%, rgba(31, 31, 31, 0) 100%)',
-                      backdropFilter: 'blur(20px)',
-                      WebkitBackdropFilter: 'blur(20px)',
-                      maskImage: 'linear-gradient(to top, black 0%, black 60%, rgba(0,0,0,0.7) 75%, rgba(0,0,0,0.3) 90%, transparent 100%)',
-                      WebkitMaskImage: 'linear-gradient(to top, black 0%, black 60%, rgba(0,0,0,0.7) 75%, rgba(0,0,0,0.3) 90%, transparent 100%)',
-                      transition: 'all 0.4s cubic-bezier(0.4, 0, 0.2, 1)',
-                      opacity: showDescription ? 1 : 0,
-                      pointerEvents: 'none',
-                      overflow: 'hidden',
-                    }}
-                  >
-                    {/* Дополнительный слой для более плавного перехода края */}
-                    <div
-                      className="absolute inset-0 pointer-events-none"
-                      style={{
-                        borderBottomLeftRadius: '18px',
-                        borderBottomRightRadius: '18px',
-                        background: theme === 'dark'
-                          ? 'linear-gradient(to top, transparent 0%, rgba(0, 0, 0, 0.1) 50%, rgba(0, 0, 0, 0.2) 70%, transparent 100%)'
-                          : 'linear-gradient(to top, transparent 0%, rgba(31, 31, 31, 0.05) 50%, rgba(31, 31, 31, 0.1) 70%, transparent 100%)',
-                        backdropFilter: 'blur(15px)',
-                        WebkitBackdropFilter: 'blur(15px)',
-                        maskImage: 'linear-gradient(to top, transparent 0%, rgba(0,0,0,0.2) 40%, rgba(0,0,0,0.6) 70%, black 90%, black 100%)',
-                        WebkitMaskImage: 'linear-gradient(to top, transparent 0%, rgba(0,0,0,0.2) 40%, rgba(0,0,0,0.6) 70%, black 90%, black 100%)',
-                        overflow: 'hidden',
-                      }}
-                    />
+                {/* Описание поверх изображения — только градиент, размытие на слое с фото (filter) */}
+                <div 
+                  className="absolute bottom-0 left-0 right-0 z-20"
+                  style={{
+                    padding: '1rem',
+                    paddingTop: '2rem',
+                    borderBottomLeftRadius: '18px',
+                    borderBottomRightRadius: '18px',
+                    background: theme === 'dark'
+                      ? 'linear-gradient(to top, rgba(0, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0.6) 50%, rgba(0, 0, 0, 0.3) 80%, rgba(0, 0, 0, 0) 100%)'
+                      : 'linear-gradient(to top, rgba(31, 31, 31, 0.5) 0%, rgba(31, 31, 31, 0.3) 50%, rgba(31, 31, 31, 0.1) 80%, rgba(31, 31, 31, 0) 100%)',
+                    maskImage: 'linear-gradient(to top, black 0%, black 60%, rgba(0,0,0,0.7) 75%, rgba(0,0,0,0.3) 90%, transparent 100%)',
+                    WebkitMaskImage: 'linear-gradient(to top, black 0%, black 60%, rgba(0,0,0,0.7) 75%, rgba(0,0,0,0.3) 90%, transparent 100%)',
+                    transition: 'opacity 0.12s ease-out',
+                    opacity: showDescription ? 1 : 0,
+                    pointerEvents: 'none',
+                    overflow: 'hidden',
+                  }}
+                >
                     <p 
                       className="text-white relative z-10"
                       style={{
@@ -384,7 +374,6 @@ export function Step1Direction() {
                       {direction.description}
                     </p>
                   </div>
-                )}
               </div>
             )}
             

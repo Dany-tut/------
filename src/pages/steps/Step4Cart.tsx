@@ -5,20 +5,25 @@ import { FileUpload } from '@/components/FileUpload';
 import { FixedNavigation } from '@/components/FixedNavigation';
 import { useHoverRadialEffect } from '@/hooks/useHoverRadialEffect';
 import { AnimatedNumber } from '@/components/AnimatedNumber';
-import { playAddSound, playRemoveSound, playTrashSound, playButtonVibrateSound, playSuccessSound } from '@/utils/sounds';
+import { playTrashSound, playButtonVibrateSound, playSuccessSound } from '@/utils/sounds';
 import { motion, AnimatePresence } from 'framer-motion';
 import Lottie from 'lottie-react';
 import successCheckAnimation from '@/assets/success-check.json';
 import { InteractiveEye } from '@/components/InteractiveEye';
 import { useTheme } from '@/hooks/useTheme';
+import { AddAttachmentsSection } from '@/components/AddAttachmentsSection';
+import { AttachmentsHistory } from '@/components/AttachmentsHistory';
+import { getFaviconUrl } from '@/utils/favicon';
+import type { ProjectRequest } from '@/types';
 
 export function Step4Cart() {
   const { theme } = useTheme();
   const {
     currentProject,
     functions,
-    updateFunctionQty,
+    tariffPackages,
     removeFunction,
+    clearPackage,
     updatePricingSettings,
     addLink,
     removeLink,
@@ -32,19 +37,20 @@ export function Step4Cart() {
   const [isSending, setIsSending] = useState(false);
   const [isSent, setIsSent] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
-  const [qtyDirections, setQtyDirections] = useState<Record<string, 'up' | 'down'>>({});
   const [hoveredDeleteId, setHoveredDeleteId] = useState<string | null>(null);
   const [hoveredDeleteLinkIndex, setHoveredDeleteLinkIndex] = useState<number | null>(null);
-  const [isDiscountPercentHovered, setIsDiscountPercentHovered] = useState(false);
   const [swipedCardId, setSwipedCardId] = useState<string | null>(null);
   const [dragX, setDragX] = useState<Record<string, number>>({});
   const [movingCardIds, setMovingCardIds] = useState<Set<string>>(new Set());
   const [isMobile, setIsMobile] = useState(false);
   const [vibratedCardIds, setVibratedCardIds] = useState<Set<string>>(new Set());
   const [snapToOriginIds, setSnapToOriginIds] = useState<Set<string>>(new Set());
+  const [sentProject, setSentProject] = useState<ProjectRequest | null>(null);
 
   const prevStepRef = useRef<number>(currentStep);
   const hasRestoredScroll = useRef(false);
+
+  // Каталог обновляется в QuotePage (refreshCatalog)
 
   // Отслеживаем изменение шага без автоматического скролла
   useEffect(() => {
@@ -111,6 +117,11 @@ export function Step4Cart() {
 
   if (!currentProject) return null;
 
+  const selectedPackageId = currentProject.selectedPackageId;
+  const selectedPackage = selectedPackageId
+    ? tariffPackages.find((p) => p.id === selectedPackageId)
+    : null;
+
   const selectedFunctions = currentProject.selectedFunctions
     .map((sf) => {
       const func = functions.find((f) => f.id === sf.functionId);
@@ -118,15 +129,48 @@ export function Step4Cart() {
     })
     .filter((f): f is NonNullable<typeof f> => f !== null);
 
+  const hasCartItems = selectedFunctions.length > 0 || !!selectedPackage;
+
   const handleSend = async () => {
     setIsSending(true);
     try {
       await sendProject();
       setIsSent(true);
-    } catch (error) {
-      alert('Ошибка отправки заявки');
+      // Загружаем обновленный проект для получения актуальных attachments
+      if (currentProject?.token) {
+        const response = await fetch(`/api/projects/${currentProject.token}`);
+        if (response.ok) {
+          const projectData = await response.json();
+          setSentProject(projectData);
+        }
+      }
+    } catch (error: any) {
+      console.error('Ошибка отправки заявки:', error);
+      alert(error?.message || 'Ошибка отправки заявки');
     } finally {
       setIsSending(false);
+    }
+  };
+
+  const handleAttachmentsAdded = async () => {
+    // Обновляем проект после добавления attachments
+    if (currentProject?.token) {
+      const response = await fetch(`/api/projects/${currentProject.token}`);
+      if (response.ok) {
+        const projectData = await response.json();
+        setSentProject(projectData);
+      }
+    }
+  };
+
+  const handleAttachmentRemoved = async () => {
+    // Обновляем проект после удаления attachment
+    if (currentProject?.token) {
+      const response = await fetch(`/api/projects/${currentProject.token}`);
+      if (response.ok) {
+        const projectData = await response.json();
+        setSentProject(projectData);
+      }
     }
   };
 
@@ -222,7 +266,7 @@ export function Step4Cart() {
                 zIndex: 3,
               }}
             />
-          </div>
+        </div>
         </motion.div>
         <h2 className="text-2xl font-bold mb-4 text-black dark:text-white">Заявка успешно отправлена!</h2>
         <p className="text-gray-600 dark:text-gray-400 mb-6">
@@ -232,7 +276,7 @@ export function Step4Cart() {
           ref={copyLinkButtonEffect.buttonRef}
           onClick={() => {
             if (!isCopied) {
-              navigator.clipboard.writeText(window.location.href);
+            navigator.clipboard.writeText(window.location.href);
               setIsCopied(true);
             }
           }}
@@ -284,6 +328,33 @@ export function Step4Cart() {
             {isCopied ? 'Скопировано' : 'Скопировать ссылку'}
           </span>
         </motion.button>
+        
+        <p className="text-sm text-gray-500 dark:text-gray-400 mt-4 max-w-md mx-auto">
+          Сохраните эту ссылку — она понадобится, если вы захотите добавить дополнительные файлы или ссылки к проекту
+        </p>
+
+        {/* Секция добавления дополнительных файлов/ссылок */}
+        {sentProject && (sentProject.status === 'sent' || sentProject.status === 'in_work') && (
+          <div className="mt-12 max-w-2xl mx-auto">
+            <div className="bg-white dark:bg-[#0A0A0A] rounded-lg shadow-sm border border-gray-200 dark:border-[#1A1A1A] p-6">
+              <AddAttachmentsSection
+                token={sentProject.token}
+                onAttachmentsAdded={handleAttachmentsAdded}
+                history={sentProject.attachments.history || []}
+              />
+              {sentProject.attachments.history && sentProject.attachments.history.length > 0 && (
+                <div className="mt-8 pt-8 border-t border-gray-200 dark:border-[#1A1A1A]">
+                  <AttachmentsHistory
+                    history={sentProject.attachments.history}
+                    onRemove={handleAttachmentRemoved}
+                    canRemove={true}
+                    token={sentProject.token}
+                  />
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -295,9 +366,9 @@ export function Step4Cart() {
         <p className="text-gray-600 dark:text-gray-400">Проверьте выбранные функции и настройте параметры расчета</p>
       </div>
 
-      {/* Список функций */}
+      {/* Список функций и пакетов */}
       <div className="bg-white dark:bg-[#0A0A0A] rounded-lg shadow-sm border border-gray-200 dark:border-[#1A1A1A] px-4 py-0 md:px-6 md:py-6">
-        {selectedFunctions.length === 0 ? (
+        {!hasCartItems ? (
           <div className="flex flex-col items-center justify-center pt-5 pb-0">
             <div className="flex items-center justify-center gap-3" style={{ marginBottom: '5px' }}>
               <InteractiveEye size={40} />
@@ -306,6 +377,43 @@ export function Step4Cart() {
           </div>
         ) : (
           <div>
+            {/* Выбранный пакет */}
+            {selectedPackage && (
+              <div 
+                className="flex flex-col md:flex-row md:items-center md:justify-between py-3 md:py-4 px-4 md:px-6 mb-4"
+                style={{
+                  background: theme === 'dark' 
+                    ? 'linear-gradient(135deg, rgba(255,255,255,0.1) 0%, rgba(255,255,255,0.05) 100%)'
+                    : 'linear-gradient(135deg, rgba(250,250,250,1) 0%, rgba(243,244,246,1) 100%)',
+                  borderLeft: `3px solid ${selectedPackage.accentColor}99`,
+                  borderRadius: '12px',
+                  overflow: 'hidden',
+                }}
+              >
+                <div className="flex-1">
+                  <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Пакет</span>
+                  <h3 className="font-semibold text-base text-black dark:text-white">{selectedPackage.name}</h3>
+                  <p className="text-sm text-gray-600 dark:text-gray-400">{selectedPackage.description}</p>
+                </div>
+                <div className="flex items-center gap-4 mt-3 md:mt-0">
+                  <span className="text-lg font-semibold text-black dark:text-white">
+                    {formatPrice(selectedPackage.price)}
+                  </span>
+                  <button
+                    onClick={() => {
+                      playTrashSound();
+                      clearPackage();
+                    }}
+                    className="text-red-500 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 p-1"
+                    aria-label="Удалить пакет"
+                  >
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            )}
             {selectedFunctions.map((func, index) => {
                   const currentDragX = dragX[func.id] || 0;
                   const screenWidth = typeof window !== 'undefined' ? window.innerWidth : 768;
@@ -355,7 +463,7 @@ export function Step4Cart() {
               
               return (
               <motion.div 
-                key={func.id} 
+                key={func.id}
                 layout={false} // Отключаем layout анимацию полностью для стабильности
                 className="relative border-b border-gray-200 dark:border-[#1A1A1A] last:border-0"
                 animate={isMobile ? {
@@ -376,7 +484,6 @@ export function Step4Cart() {
                   marginTop: isMobile ? '0 !important' : undefined, // Жесткая фиксация marginTop всегда на мобилке
                   marginBottom: isMobile ? '0 !important' : undefined, // Жесткая фиксация marginBottom всегда на мобилке
                 }}
-                transition={{}}
               >
                  {/* Фон корзины при свайпе слева - только на мобилке */}
                  <motion.div
@@ -725,96 +832,30 @@ export function Step4Cart() {
                     className="flex-1 w-full md:pr-0"
                   >
                     <h3 className="font-semibold text-sm md:text-base text-black dark:text-white">{func.title}</h3>
-                    <p className="text-xs md:text-sm text-gray-600 dark:text-gray-400">{func.shortDescription}</p>
+                    <p
+                      className="text-xs md:text-sm text-gray-600 dark:text-gray-400 line-clamp-2"
+                      style={{
+                        display: '-webkit-box',
+                        WebkitLineClamp: 2,
+                        WebkitBoxOrient: 'vertical',
+                        overflow: 'hidden',
+                      }}
+                    >
+                      {func.shortDescription}
+                    </p>
                   </div>
-                  {/* Стоимость слева и кнопки +/- справа на мобилке */}
+                  {/* Стоимость (без кнопок +/-) */}
                   <div 
-                    className="flex items-center justify-between gap-2 md:gap-4 w-full md:w-auto md:relative md:right-auto"
+                    className="flex items-center gap-2 md:gap-4 w-full md:w-auto md:justify-end"
+                    style={{
+                      opacity: isMobile && absX > 0 ? 0 : 1,
+                      transition: 'opacity 0.2s ease',
+                      pointerEvents: isMobile && absX > 0 ? 'none' : 'auto',
+                    }}
                   >
-                    {/* Стоимость на мобилке - слева */}
                     <div className="text-base md:hidden font-semibold text-black dark:text-white">
                       <AnimatedNumber value={formatPrice(func.priceRub * func.qty)} direction="up" />
                     </div>
-                        <div 
-                          className="flex items-center gap-2 ml-auto"
-                          style={{
-                            opacity: isMobile && absX > 0 ? 0 : 1,
-                            transition: 'opacity 0.2s ease',
-                            willChange: 'opacity',
-                            pointerEvents: isMobile && absX > 0 ? 'none' : 'auto',
-                            transform: 'translateZ(0)',
-                            backfaceVisibility: 'hidden',
-                          }}
-                        >
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setQtyDirections(prev => ({ ...prev, [func.id]: 'down' }));
-                              playRemoveSound();
-                              updateFunctionQty(func.id, func.qty - 1);
-                            }}
-                            disabled={func.qty <= 1}
-                            className={`w-10 h-10 flex items-center justify-center border border-gray-300 dark:border-[#3A3A3A] ${
-                              func.qty <= 1
-                                ? 'bg-gray-100 dark:bg-[#1A1A1A] text-gray-300 dark:text-gray-600 cursor-not-allowed border-gray-200 dark:border-[#2A2A2A]'
-                                : 'bg-white dark:bg-[#1A1A1A] text-black dark:text-white hover:bg-gray-50 dark:hover:bg-[#252525]'
-                            }`}
-                            style={{ borderRadius: '8px' }}
-                          >
-                            <svg
-                              className="w-4 h-4"
-                              fill="none"
-                              stroke="currentColor"
-                              viewBox="0 0 24 24"
-                              style={{ strokeWidth: 2.5 }}
-                            >
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                d="M20 12H4"
-                              />
-                            </svg>
-                          </button>
-                          <span className="w-8 text-center">
-                            <AnimatedNumber 
-                              value={func.qty} 
-                              direction={qtyDirections[func.id] || 'up'} 
-                              className="text-black dark:text-white font-semibold text-base"
-                            />
-                          </span>
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (func.qty < 10) {
-                                setQtyDirections(prev => ({ ...prev, [func.id]: 'up' }));
-                                playAddSound();
-                                updateFunctionQty(func.id, func.qty + 1);
-                              }
-                            }}
-                            disabled={func.qty >= 10}
-                            className={`w-10 h-10 flex items-center justify-center border border-gray-300 dark:border-[#3A3A3A] ${
-                              func.qty >= 10
-                                ? 'bg-gray-100 dark:bg-[#1A1A1A] text-gray-300 dark:text-gray-600 cursor-not-allowed border-gray-200 dark:border-[#2A2A2A]'
-                                : 'bg-white dark:bg-[#1A1A1A] text-black dark:text-white hover:bg-gray-50 dark:hover:bg-[#252525]'
-                            }`}
-                            style={{ borderRadius: '8px' }}
-                          >
-                            <svg
-                              className="w-4 h-4"
-                              fill="none"
-                              stroke="currentColor"
-                              viewBox="0 0 24 24"
-                              style={{ strokeWidth: 2.5 }}
-                            >
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                d="M12 4v16m8-8H4"
-                              />
-                            </svg>
-                          </button>
-                        </div>
-                    {/* Стоимость справа на ПК */}
                     <div className="text-lg font-semibold w-32 text-right hidden md:block text-black dark:text-white">
                       <AnimatedNumber value={formatPrice(func.priceRub * func.qty)} direction="up" />
                     </div>
@@ -923,162 +964,6 @@ export function Step4Cart() {
         )}
       </div>
 
-      {/* Настройки котировки */}
-      <div className="bg-white dark:bg-[#0A0A0A] rounded-lg shadow-sm border border-gray-200 dark:border-[#1A1A1A] px-4 py-4 md:px-6 md:py-6">
-        <h2 className="text-xl font-semibold mb-4 text-black dark:text-white">Настройки котировки</h2>
-        <div className="space-y-4">
-          <label className="flex items-center gap-3 cursor-pointer">
-            <div className="relative">
-              <input
-                type="checkbox"
-                checked={currentProject.pricing.reserveEnabled}
-                onChange={(e) =>
-                  updatePricingSettings({ reserveEnabled: e.target.checked })
-                }
-                className="sr-only"
-              />
-              <motion.div
-                className="relative w-5 h-5 flex items-center justify-center"
-              >
-                <AnimatePresence mode="wait">
-                  {/* Квадратик со stroke (по умолчанию) */}
-                  {!currentProject.pricing.reserveEnabled && (
-                    <motion.div
-                      key="square"
-                      initial={{ opacity: 0, scale: 0.9 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.9 }}
-                      transition={{ 
-                        duration: 0.2,
-                        ease: [0.4, 0, 0.2, 1]
-                      }}
-                      className="absolute inset-0 border-2 border-gray-300 dark:border-[#1A1A1A]"
-                      style={{ borderRadius: '4px' }}
-                    />
-                  )}
-                  
-                  {/* Кружок с галочкой (при нажатии) */}
-                  {currentProject.pricing.reserveEnabled && (
-                    <motion.div
-                      key="circle"
-                      initial={{ opacity: 0, scale: 0.9 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.9 }}
-                      transition={{ 
-                        duration: 0.2,
-                        ease: [0.4, 0, 0.2, 1]
-                      }}
-                      className="absolute inset-0 bg-black dark:bg-white rounded-full flex items-center justify-center"
-                    >
-                      <motion.svg
-                        initial={{ pathLength: 0, opacity: 0 }}
-                        animate={{ pathLength: 1, opacity: 1 }}
-                        transition={{ 
-                          delay: 0.1,
-                          duration: 0.2,
-                          ease: "easeOut"
-                        }}
-                        className="w-3 h-3 text-white dark:text-black"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                        strokeWidth={3}
-                        style={{
-                          strokeLinecap: 'round',
-                          strokeLinejoin: 'round',
-                        }}
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          d="M5 13l4 4L19 7"
-                        />
-                      </motion.svg>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </motion.div>
-            </div>
-            <span className="text-black dark:text-white">Включить резерв 10%</span>
-          </label>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div
-              className="relative"
-              onMouseEnter={() => setIsDiscountPercentHovered(true)}
-              onMouseLeave={() => setIsDiscountPercentHovered(false)}
-            >
-              <label className="block text-sm font-medium mb-2 text-black dark:text-white">
-                Скидка (%)
-              </label>
-              <div className="relative">
-                <input
-                  type="number"
-                  min="0"
-                  max="100"
-                  value={currentProject.pricing.discountPercent}
-                  onChange={(e) =>
-                    updatePricingSettings({
-                      discountPercent: Number(e.target.value),
-                      discountRub: 0, // Сбрасываем рублевую скидку
-                    })
-                  }
-                  className="w-full px-4 py-2 border border-gray-300 dark:border-[#1A1A1A] rounded-lg bg-white dark:bg-[#0A0A0A] text-black dark:text-white"
-                  style={{
-                    paddingRight: isDiscountPercentHovered ? '120px' : '16px',
-                  }}
-                />
-                <AnimatePresence>
-                  {isDiscountPercentHovered && (
-                    <motion.div
-                      initial={{ opacity: 0, x: 10 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      exit={{ opacity: 0, x: 10 }}
-                      transition={{ duration: 0.2 }}
-                      className="absolute right-2 top-0 bottom-0 flex items-center gap-1"
-                    >
-                      {[10, 20, 30].map((percent) => (
-                        <button
-                          key={percent}
-                          type="button"
-                          onClick={() =>
-                            updatePricingSettings({
-                              discountPercent: percent,
-                              discountRub: 0,
-                            })
-                          }
-                          className="px-2 py-1 text-xs font-medium bg-gray-100 dark:bg-[#1A1A1A] hover:bg-gray-200 dark:hover:bg-[#252525] text-gray-700 dark:text-white rounded transition-colors flex items-center justify-center"
-                          style={{ borderRadius: '6px', height: '24px' }}
-                        >
-                          {percent}%
-                        </button>
-                      ))}
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-            </div>
-            <div>
-              <label className="block text-sm font-medium mb-2 text-black dark:text-white">
-                Скидка (руб.)
-              </label>
-              <input
-                type="number"
-                min="0"
-                value={currentProject.pricing.discountRub}
-                onChange={(e) =>
-                  updatePricingSettings({
-                    discountRub: Number(e.target.value),
-                    discountPercent: 0, // Сбрасываем процентную скидку
-                  })
-                }
-                  className="w-full px-4 py-2 border border-gray-300 dark:border-[#1A1A1A] rounded-lg bg-white dark:bg-[#0A0A0A] text-black dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-
       {/* Итоги */}
       <div 
         className="bg-white dark:bg-[#0A0A0A] rounded-lg border border-gray-200 dark:border-[#1A1A1A] px-4 py-4 md:px-6 md:py-6" 
@@ -1093,21 +978,6 @@ export function Step4Cart() {
             <span>Подытог:</span>
             <span><AnimatedNumber value={formatPrice(currentProject.pricing.subtotal)} direction="up" /></span>
           </div>
-          {currentProject.pricing.reserveEnabled && (
-            <div className="flex justify-between text-gray-600 dark:text-gray-400">
-              <span>Резерв ({currentProject.pricing.reservePercent}%):</span>
-              <span>
-                <AnimatedNumber value={formatPrice(currentProject.pricing.reserve || 0)} direction="up" />
-              </span>
-            </div>
-          )}
-          {(currentProject.pricing.discountPercent > 0 ||
-            currentProject.pricing.discountRub > 0) && (
-            <div className="flex justify-between text-green-600 dark:text-green-400">
-              <span>Скидка:</span>
-              <span>-<AnimatedNumber value={formatPrice(currentProject.pricing.discount || 0)} direction="up" /></span>
-            </div>
-          )}
           <div className="flex justify-between text-xl font-bold pt-4 border-t border-gray-200 dark:border-[#1A1A1A] text-black dark:text-white">
             <span>Итого:</span>
             <span><AnimatedNumber value={formatPrice(currentProject.pricing.total)} direction="up" /></span>
@@ -1115,37 +985,37 @@ export function Step4Cart() {
         </div>
       </div>
 
-          {/* Прикрепление файлов */}
+      {/* Прикрепление файлов */}
           <div className="bg-white dark:bg-[#0A0A0A] rounded-lg shadow-sm border border-gray-200 dark:border-[#1A1A1A] px-4 py-4 md:px-6 md:py-6">
-            <FileUpload />
-          </div>
+        <FileUpload />
+      </div>
 
-          {/* Дополнительные ссылки */}
+      {/* Дополнительные ссылки */}
           <div className="bg-white dark:bg-[#0A0A0A] shadow-sm border border-gray-200 dark:border-[#1A1A1A] p-4 md:p-6" style={{ borderRadius: '18px' }}>
-            <div className="space-y-3">
-              <div className="flex gap-2">
-                <input
-                  type="url"
-                  value={newLink}
-                  onChange={(e) => setNewLink(e.target.value)}
+        <div className="space-y-3">
+          <div className="flex gap-2">
+            <input
+              type="url"
+              value={newLink}
+              onChange={(e) => setNewLink(e.target.value)}
                   placeholder="Дополнительные ссылки"
                   className="flex-1 px-4 py-2 border border-gray-300 dark:border-[#1A1A1A] bg-white dark:bg-[#0A0A0A] text-black dark:text-white placeholder-gray-400 dark:placeholder-gray-500 md:flex-1"
                   style={{ borderRadius: '12px' }}
-                  onKeyPress={(e) => {
-                    if (e.key === 'Enter' && newLink.trim()) {
-                      addLink(newLink.trim());
-                      setNewLink('');
-                    }
-                  }}
-                />
-                <button
+              onKeyPress={(e) => {
+                if (e.key === 'Enter' && newLink.trim()) {
+                  addLink(newLink.trim());
+                  setNewLink('');
+                }
+              }}
+            />
+            <button
                   ref={addLinkButtonEffect.buttonRef}
-                  onClick={() => {
-                    if (newLink.trim()) {
-                      addLink(newLink.trim());
-                      setNewLink('');
-                    }
-                  }}
+              onClick={() => {
+                if (newLink.trim()) {
+                  addLink(newLink.trim());
+                  setNewLink('');
+                }
+              }}
                   onMouseEnter={(e) => addLinkButtonEffect.handleMouseEnter(e)}
                   onMouseLeave={(e) => addLinkButtonEffect.handleMouseLeave(e)}
                   onMouseMove={addLinkButtonEffect.handleMouseMove}
@@ -1154,16 +1024,21 @@ export function Step4Cart() {
                     e.stopPropagation();
                   }}
                   className="bg-gray-900 dark:bg-gray-400 text-white shadow-lg dark:shadow-gray-600/50 overflow-hidden flex-shrink-0 flex items-center justify-center"
-                  style={{
+              style={{
                     width: '44px',
                     height: '44px',
-                    borderRadius: '18px',
+                borderRadius: '18px',
                     ...addLinkButtonEffect.getButtonStyle(),
-                  }}
-                >
+                    ...(theme === 'dark' && {
+                      backgroundColor: '#374151',
+                      border: '1px solid rgba(255,255,255,0.3)',
+                      boxShadow: '0 2px 8px rgba(0,0,0,0.4)',
+                    }),
+              }}
+            >
                   <span className="relative z-10">+</span>
-                </button>
-              </div>
+            </button>
+          </div>
           {currentProject.attachments.links.length > 0 && (
             <AnimatePresence mode="popLayout">
               {currentProject.attachments.links.map((link, index) => (
@@ -1211,9 +1086,28 @@ export function Step4Cart() {
                     href={link}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-blue-600 hover:underline flex-1 truncate"
+                    className="flex items-center gap-2 text-blue-600 hover:underline flex-1 min-w-0"
                   >
-                    {link}
+                    <div className="flex-shrink-0 w-5 h-5 flex items-center justify-center rounded overflow-hidden bg-gray-100 dark:bg-gray-800">
+                      <img
+                        src={getFaviconUrl(link)}
+                        alt=""
+                        className="w-full h-full object-cover"
+                        onError={(e) => {
+                          const target = e.currentTarget;
+                          target.style.display = 'none';
+                          const parent = target.parentElement;
+                          if (parent) {
+                            parent.innerHTML = `
+                              <svg class="w-5 h-5 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                              </svg>
+                            `;
+                          }
+                        }}
+                      />
+                    </div>
+                    <span className="truncate">{link}</span>
                   </a>
                         <motion.button
                           onClick={() => {
@@ -1229,23 +1123,23 @@ export function Step4Cart() {
                             duration: 0.2,
                             ease: [0.4, 0, 0.2, 1],
                           }}
-                        >
-                          <svg
-                            className="w-5 h-5"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                          >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth={2}
-                              d="M6 18L18 6M6 6l12 12"
-                            />
-                          </svg>
+                  >
+                    <svg
+                      className="w-5 h-5"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M6 18L18 6M6 6l12 12"
+                      />
+                    </svg>
                         </motion.button>
                       </motion.div>
-                    ))}
+              ))}
             </AnimatePresence>
           )}
         </div>
@@ -1260,7 +1154,7 @@ export function Step4Cart() {
         onBack={prevStep}
         onContinue={handleSend}
         continueLabel={isSending ? 'Отправка...' : 'Отправить'}
-        continueDisabled={isSending || selectedFunctions.length === 0}
+        continueDisabled={isSending || !hasCartItems}
         hideCart
       />
     </div>

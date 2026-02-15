@@ -209,3 +209,13 @@ john --fork=2 --min-length=4 --max-length=6 hash.txt
 
 
 
+
+
+
+
+
+
+
+
+
+

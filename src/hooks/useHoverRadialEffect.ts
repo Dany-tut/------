@@ -82,7 +82,7 @@ export function useHoverRadialEffect(enabled: boolean = true): UseHoverRadialEff
 
   const getButtonStyle = useCallback((): React.CSSProperties => {
     const baseStyle: React.CSSProperties = {
-      background: '#000000',
+      backgroundColor: '#000000',
       position: 'relative',
     };
 
@@ -96,7 +96,8 @@ export function useHoverRadialEffect(enabled: boolean = true): UseHoverRadialEff
     
     return {
       ...baseStyle,
-      background: `#000000`,
+      // Не используем background, только backgroundColor и backgroundImage отдельно
+      backgroundColor: '#000000',
       backgroundImage: radialGradient,
       backgroundBlendMode: 'normal',
       boxShadow: '0 0 15px rgba(0, 0, 0, 0.3), 0 0 30px rgba(0, 0, 0, 0.2)',
@@ -114,4 +115,3 @@ export function useHoverRadialEffect(enabled: boolean = true): UseHoverRadialEff
     getButtonStyle,
   };
 }
-

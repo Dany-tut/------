@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware';
 import type { ProjectRequest, FunctionItem, ProductDirection, SelectedFunction, PricingSettings } from '@/types';
 import { calculatePricing } from '@/utils/pricing';
 import { PRODUCT_DIRECTIONS, SEED_FUNCTIONS } from '@/data/seed';
+import { TARIFF_PACKAGES } from '@/data/tariffs';
 
 interface ProjectStore {
   // Текущий проект
@@ -11,6 +12,7 @@ interface ProjectStore {
   // Данные каталога
   directions: ProductDirection[];
   functions: FunctionItem[];
+  tariffPackages: import('@/data/tariffs').TariffPackage[];
   
   // Текущий шаг
   currentStep: number;
@@ -23,7 +25,14 @@ interface ProjectStore {
   
   // Инициализация
   initialize: (token: string) => Promise<void>;
+  createNewProject: () => Promise<string>; // Создает новый проект и возвращает токен
   loadProject: (project: ProjectRequest) => void;
+  /** Обновить функции с API (чтобы клиент видел изменения из админки) */
+  loadFunctions: () => Promise<void>;
+  /** Обновить тарифы с API (чтобы клиент видел изменения из админки) */
+  loadTariffs: () => Promise<void>;
+  /** Загрузить каталог (функции + тарифы) с API — единая точка обновления для клиента */
+  refreshCatalog: () => Promise<void>;
   
   // Шаги
   setStep: (step: number) => void;
@@ -45,6 +54,9 @@ interface ProjectStore {
   addFunctionWithQty: (functionId: string, qty: number) => void;
   removeFunction: (functionId: string) => void;
   updateFunctionQty: (functionId: string, qty: number) => void;
+  // Выбор тарифного пакета (взаимоисключающе с отдельными функциями)
+  selectPackage: (packageId: string) => void;
+  clearPackage: () => void;
   
   // Настройки цены
   updatePricingSettings: (settings: Partial<PricingSettings>) => void;
@@ -87,6 +99,8 @@ export const useProjectStore = create<ProjectStore>()(
       currentProject: null,
       directions: [],
       functions: [],
+      // Тарифы по умолчанию — статичный список; при успешном ответе API заменяются данными из админки
+      tariffPackages: TARIFF_PACKAGES,
       currentStep: 1,
       scrollPositions: {},
       stepUIStates: {},
@@ -95,21 +109,35 @@ export const useProjectStore = create<ProjectStore>()(
         try {
           const { currentProject: savedProject } = get();
           
-          // Всегда загружаем направления и функции (они могут обновиться)
+          // Всегда загружаем направления, функции и тарифы (они могут обновиться)
           let directions: ProductDirection[] = [];
           let functions: FunctionItem[] = [];
+          let tariffPackages = TARIFF_PACKAGES;
           
           try {
             // Пытаемся загрузить с API
             try {
-              const [directionsRes, functionsRes] = await Promise.all([
+              const [directionsRes, functionsRes, tariffsRes] = await Promise.all([
                 fetch('/api/directions', { cache: 'no-store' }),
                 fetch('/api/functions?isActive=true', { cache: 'no-store' }),
+                fetch('/api/tariffs?isActive=true', { cache: 'no-store' }),
               ]);
+              
+              // Тарифы — всегда из API при успешном ответе (связка с админкой)
+              if (tariffsRes?.ok) {
+                try {
+                  const fromApi = await tariffsRes.json();
+                  if (Array.isArray(fromApi)) {
+                    tariffPackages = fromApi.filter((p) => (p as { isActive?: boolean }).isActive !== false);
+                  }
+                } catch (_) {}
+              }
               
               if (directionsRes.ok && functionsRes.ok) {
                 directions = await directionsRes.json();
-                functions = await functionsRes.json();
+                const apiFunctions = (await functionsRes.json()) as FunctionItem[];
+                // Только активные функции: в админке с галочкой «Активна» — показываем, без галочки — скрываем
+                functions = apiFunctions.filter((f) => f.isActive !== false);
               } else {
                 throw new Error('API недоступен');
               }
@@ -134,13 +162,6 @@ export const useProjectStore = create<ProjectStore>()(
             })) as FunctionItem[];
           }
           
-          // Если уже есть сохраненный проект с тем же токеном, используем его
-          if (savedProject && savedProject.token === token) {
-            // Обновляем только направления и функции, проект оставляем сохраненный
-            set({ directions, functions });
-            return; // Используем сохраненный проект, не создаем новый
-          }
-          
           // Попытка загрузить существующий проект
           let project: ProjectRequest | null = null;
           try {
@@ -152,7 +173,8 @@ export const useProjectStore = create<ProjectStore>()(
             // Проект не найден, создаем новый
           }
           
-          // Если проект не найден, создаем новый
+          // Если проект не найден, создаем новый локально
+          // Проект будет создан в базе при первом сохранении через PUT /api/projects/:token
           if (!project) {
             project = {
               token,
@@ -177,23 +199,20 @@ export const useProjectStore = create<ProjectStore>()(
               attachments: {
                 files: [],
                 links: [],
+                history: [],
               },
             };
-            
-            // Пытаемся сохранить проект в API (если доступен)
-            try {
-              await fetch('/api/projects', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(project),
-              });
-            } catch (e) {
-              // Игнорируем ошибку, если API недоступен
-              console.log('Не удалось сохранить проект в API, используем локальное хранилище');
+          }
+          
+          // Восстановление selectedPackageId для проектов, сохранённых до добавления поля
+          if (!project.selectedPackageId && project.selectedFunctions?.length === 0 && project.pricing?.total) {
+            const pkg = tariffPackages.find((p) => p.price === project!.pricing!.total);
+            if (pkg) {
+              project = { ...project, selectedPackageId: pkg.id };
             }
           }
           
-          set({ currentProject: project, directions, functions });
+          set({ currentProject: project, directions, functions, tariffPackages });
         } catch (error) {
           console.error('Ошибка инициализации:', error);
           // В случае ошибки используем моковые данные
@@ -236,6 +255,52 @@ export const useProjectStore = create<ProjectStore>()(
 
     loadProject: (project: ProjectRequest) => {
       set({ currentProject: project });
+    },
+
+    loadFunctions: async () => {
+      try {
+        const res = await fetch(`/api/functions?isActive=true&_t=${Date.now()}`, { cache: 'no-store', headers: { Pragma: 'no-cache' } });
+        if (res.ok) {
+          const apiFunctions = (await res.json()) as FunctionItem[];
+          set({ functions: apiFunctions.filter((f) => f.isActive !== false) });
+        }
+      } catch (e) {
+        if (import.meta.env.DEV) console.error('Ошибка загрузки функций:', e);
+      }
+    },
+
+    loadTariffs: async () => {
+      try {
+        const res = await fetch(`/api/tariffs?isActive=true&_t=${Date.now()}`, { cache: 'no-store', headers: { Pragma: 'no-cache' } });
+        if (res.ok) {
+          const fromApi = await res.json();
+          const filtered = Array.isArray(fromApi) ? fromApi.filter((p) => (p as { isActive?: boolean }).isActive !== false) : [];
+          set({ tariffPackages: filtered });
+        }
+      } catch (e) {
+        if (import.meta.env.DEV) console.error('Ошибка загрузки тарифов:', e);
+      }
+    },
+
+    refreshCatalog: async () => {
+      const ts = `?_t=${Date.now()}`;
+      try {
+        const [functionsRes, tariffsRes] = await Promise.all([
+          fetch(`/api/functions?isActive=true${ts}`, { cache: 'no-store', headers: { Pragma: 'no-cache' } }),
+          fetch(`/api/tariffs?isActive=true${ts}`, { cache: 'no-store', headers: { Pragma: 'no-cache' } }),
+        ]);
+        if (functionsRes.ok) {
+          const apiFunctions = (await functionsRes.json()) as FunctionItem[];
+          set((s) => ({ ...s, functions: apiFunctions.filter((f) => f.isActive !== false) }));
+        }
+        if (tariffsRes.ok) {
+          const fromApi = await tariffsRes.json();
+          const filtered = Array.isArray(fromApi) ? fromApi.filter((p) => (p as { isActive?: boolean }).isActive !== false) : [];
+          set((s) => ({ ...s, tariffPackages: filtered }));
+        }
+      } catch (e) {
+        if (import.meta.env.DEV) console.error('Ошибка обновления каталога:', e);
+      }
     },
 
     setStep: (step: number) => {
@@ -333,29 +398,38 @@ export const useProjectStore = create<ProjectStore>()(
           (f) => f.functionId === functionId
         );
         
-        // Если функция уже есть, просто увеличиваем количество
         if (existing) {
           get().updateFunctionQty(functionId, existing.qty + 1);
           return;
         }
         
-        // Проверяем, что в корзине меньше 10 товаров
-        if (currentProject.selectedFunctions.length >= 10) {
-          return; // Не добавляем, если уже 10 товаров
-        }
-        
-        let updated: ProjectRequest;
-        updated = {
+        const newSelected = [
+          ...currentProject.selectedFunctions,
+          { functionId, qty: 1 },
+        ];
+        const updated: ProjectRequest = {
           ...currentProject,
-          selectedFunctions: [
-            ...currentProject.selectedFunctions,
-            { functionId, qty: 1 },
-          ],
+          selectedFunctions: newSelected,
         };
-        set({ currentProject: updated });
-        
-        get().recalculatePricing();
-        // Автосохранение
+        const pkg = currentProject.selectedPackageId ? get().tariffPackages.find(p => p.id === currentProject.selectedPackageId) : null;
+        const packageSubtotal = pkg ? pkg.price : 0;
+        const functionsResult = calculatePricing(newSelected, functions, {
+          reserveEnabled: false,
+          reservePercent: 0,
+          discountPercent: 0,
+          discountRub: 0,
+        });
+        const result = {
+          ...functionsResult,
+          subtotal: packageSubtotal + functionsResult.subtotal,
+          total: packageSubtotal + functionsResult.total,
+        };
+        set({
+          currentProject: {
+            ...updated,
+            pricing: { ...currentProject.pricing, ...result },
+          },
+        });
         setTimeout(() => {
           const { currentProject } = get();
           if (currentProject) saveProjectToAPI(currentProject);
@@ -363,13 +437,11 @@ export const useProjectStore = create<ProjectStore>()(
       },
 
       addFunctionWithQty: (functionId: string, qty: number) => {
-        const { currentProject } = get();
+        const { currentProject, functions } = get();
         if (!currentProject) return;
         
-        // Ограничиваем количество от 0 до 10
-        const validQty = Math.max(0, Math.min(10, qty));
+        const validQty = Math.max(0, qty);
         
-        // Если количество 0, удаляем из корзины
         if (validQty === 0) {
           get().removeFunction(functionId);
           return;
@@ -379,25 +451,38 @@ export const useProjectStore = create<ProjectStore>()(
           (f) => f.functionId === functionId
         );
         
-        let updated: ProjectRequest;
         if (existing) {
-          // Если функция уже есть, обновляем количество
           get().updateFunctionQty(functionId, validQty);
           return;
-        } else {
-          // Добавляем новый товар без ограничений
-          updated = {
-            ...currentProject,
-            selectedFunctions: [
-              ...currentProject.selectedFunctions,
-              { functionId, qty: validQty },
-            ],
-          };
-          set({ currentProject: updated });
         }
         
-        get().recalculatePricing();
-        // Автосохранение
+        const newSelected = [
+          ...currentProject.selectedFunctions,
+          { functionId, qty: validQty },
+        ];
+        const updated: ProjectRequest = {
+          ...currentProject,
+          selectedFunctions: newSelected,
+        };
+        const pkg = currentProject.selectedPackageId ? get().tariffPackages.find(p => p.id === currentProject.selectedPackageId) : null;
+        const packageSubtotal = pkg ? pkg.price : 0;
+        const functionsResult = calculatePricing(newSelected, functions, {
+          reserveEnabled: false,
+          reservePercent: 0,
+          discountPercent: 0,
+          discountRub: 0,
+        });
+        const result = {
+          ...functionsResult,
+          subtotal: packageSubtotal + functionsResult.subtotal,
+          total: packageSubtotal + functionsResult.total,
+        };
+        set({
+          currentProject: {
+            ...updated,
+            pricing: { ...currentProject.pricing, ...result },
+          },
+        });
         setTimeout(() => {
           const { currentProject } = get();
           if (currentProject) saveProjectToAPI(currentProject);
@@ -405,19 +490,67 @@ export const useProjectStore = create<ProjectStore>()(
       },
 
       removeFunction: (functionId: string) => {
+        const { currentProject, functions } = get();
+        if (!currentProject) return;
+        
+        const newSelected = currentProject.selectedFunctions.filter(
+          (f) => f.functionId !== functionId
+        );
+        const updated = { ...currentProject, selectedFunctions: newSelected };
+        const pkg = currentProject.selectedPackageId ? get().tariffPackages.find(p => p.id === currentProject.selectedPackageId) : null;
+        const packageSubtotal = pkg ? pkg.price : 0;
+        const functionsResult = calculatePricing(newSelected, functions, {
+          reserveEnabled: false,
+          reservePercent: 0,
+          discountPercent: 0,
+          discountRub: 0,
+        });
+        const result = {
+          ...functionsResult,
+          subtotal: packageSubtotal + functionsResult.subtotal,
+          total: packageSubtotal + functionsResult.total,
+        };
+        set({
+          currentProject: {
+            ...updated,
+            pricing: { ...currentProject.pricing, ...result },
+          },
+        });
+        setTimeout(() => {
+          const { currentProject } = get();
+          if (currentProject) saveProjectToAPI(currentProject);
+        }, 100);
+      },
+
+      selectPackage: (packageId: string) => {
         const { currentProject } = get();
         if (!currentProject) return;
         
         const updated = {
           ...currentProject,
-          selectedFunctions: currentProject.selectedFunctions.filter(
-            (f) => f.functionId !== functionId
-          ),
+          selectedPackageId: packageId,
+          // Функции не сбрасываем — пакет и функции суммируются
         };
         set({ currentProject: updated });
         
         get().recalculatePricing();
-        // Автосохранение
+        setTimeout(() => {
+          const { currentProject } = get();
+          if (currentProject) saveProjectToAPI(currentProject);
+        }, 100);
+      },
+
+      clearPackage: () => {
+        const { currentProject } = get();
+        if (!currentProject) return;
+        
+        const updated = {
+          ...currentProject,
+          selectedPackageId: undefined,
+        };
+        set({ currentProject: updated });
+        
+        get().recalculatePricing();
         setTimeout(() => {
           const { currentProject } = get();
           if (currentProject) saveProjectToAPI(currentProject);
@@ -425,7 +558,7 @@ export const useProjectStore = create<ProjectStore>()(
       },
 
       updateFunctionQty: (functionId: string, qty: number) => {
-        const { currentProject } = get();
+        const { currentProject, functions } = get();
         if (!currentProject) return;
         
         if (qty <= 0) {
@@ -433,18 +566,30 @@ export const useProjectStore = create<ProjectStore>()(
           return;
         }
         
-        // Ограничиваем количество одного товара до 10
-        const validQty = Math.min(10, qty);
-        
-        const updated = {
-          ...currentProject,
-          selectedFunctions: currentProject.selectedFunctions.map((f) =>
-            f.functionId === functionId ? { ...f, qty: validQty } : f
-          ),
+        const validQty = Math.max(0, qty);
+        const newSelected = currentProject.selectedFunctions.map((f) =>
+          f.functionId === functionId ? { ...f, qty: validQty } : f
+        );
+        const updated = { ...currentProject, selectedFunctions: newSelected };
+        const pkg = currentProject.selectedPackageId ? get().tariffPackages.find(p => p.id === currentProject.selectedPackageId) : null;
+        const packageSubtotal = pkg ? pkg.price : 0;
+        const functionsResult = calculatePricing(newSelected, functions, {
+          reserveEnabled: false,
+          reservePercent: 0,
+          discountPercent: 0,
+          discountRub: 0,
+        });
+        const result = {
+          ...functionsResult,
+          subtotal: packageSubtotal + functionsResult.subtotal,
+          total: packageSubtotal + functionsResult.total,
         };
-        set({ currentProject: updated });
-        
-        get().recalculatePricing();
+        set({
+          currentProject: {
+            ...updated,
+            pricing: { ...currentProject.pricing, ...result },
+          },
+        });
         // Автосохранение
         setTimeout(() => {
           const { currentProject } = get();
@@ -477,16 +622,22 @@ export const useProjectStore = create<ProjectStore>()(
         const { currentProject, functions } = get();
         if (!currentProject) return;
         
-        const result = calculatePricing(
+        const pkg = currentProject.selectedPackageId
+          ? get().tariffPackages.find(p => p.id === currentProject.selectedPackageId)
+          : null;
+        const packageSubtotal = pkg ? pkg.price : 0;
+        const functionsResult = calculatePricing(
           currentProject.selectedFunctions,
           functions,
-          {
-            reserveEnabled: currentProject.pricing.reserveEnabled,
-            reservePercent: currentProject.pricing.reservePercent,
-            discountPercent: currentProject.pricing.discountPercent,
-            discountRub: currentProject.pricing.discountRub,
-          }
+          { reserveEnabled: false, reservePercent: 0, discountPercent: 0, discountRub: 0 }
         );
+        const subtotal = packageSubtotal + functionsResult.subtotal;
+        const result = {
+          subtotal,
+          reserve: 0,
+          discount: 0,
+          total: Math.max(0, subtotal),
+        };
         
         const updated = {
           ...currentProject,
@@ -588,9 +739,22 @@ export const useProjectStore = create<ProjectStore>()(
             const updated = await response.json();
             set({ currentProject: updated });
           } else {
-            throw new Error('Ошибка отправки проекта');
+            let errorMessage = 'Ошибка отправки проекта';
+            try {
+              const errorData = await response.json();
+              errorMessage = errorData.error || errorData.details || errorMessage;
+            } catch (e) {
+              // Если ответ не JSON, используем статус код
+              errorMessage = `Ошибка ${response.status}: ${response.statusText || 'Неизвестная ошибка'}`;
+            }
+            console.error('Ошибка отправки проекта:', {
+              status: response.status,
+              statusText: response.statusText,
+              errorMessage
+            });
+            throw new Error(errorMessage);
           }
-        } catch (error) {
+        } catch (error: any) {
           console.error('Ошибка отправки:', error);
           throw error;
         }
@@ -602,6 +766,47 @@ export const useProjectStore = create<ProjectStore>()(
           currentStep: 1,
         });
       },
+
+      createNewProject: async () => {
+        const { v4: uuidv4 } = await import('uuid');
+        const newToken = uuidv4();
+        
+        const newProject: ProjectRequest = {
+          token: newToken,
+          status: 'draft',
+          clientName: '',
+          company: '',
+          city: '',
+          phone: '',
+          email: '',
+          directionId: '',
+          projectTitle: '',
+          mainRequestText: '',
+          selectedFunctions: [],
+          pricing: {
+            subtotal: 0,
+            reserveEnabled: true,
+            reservePercent: 10,
+            discountPercent: 0,
+            discountRub: 0,
+            total: 0,
+          },
+          attachments: {
+            files: [],
+            links: [],
+            history: [],
+          },
+        };
+        
+        set({ 
+          currentProject: newProject, 
+          currentStep: 1,
+          scrollPositions: {},
+          stepUIStates: {},
+        });
+        
+        return newToken;
+      },
     }),
     {
       name: STORAGE_KEY,
@@ -609,8 +814,7 @@ export const useProjectStore = create<ProjectStore>()(
         currentProject: state.currentProject,
         currentStep: state.currentStep,
         stepUIStates: state.stepUIStates,
-        directions: state.directions,
-        functions: state.functions,
+        // directions, functions, tariffPackages — не сохраняем: всегда загружаем с API (изменения из админки)
       }),
     }
   )

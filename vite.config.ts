@@ -11,23 +11,12 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'mask-icon.svg'],
       manifest: {
-        name: 'Avalin',
-        short_name: 'Avalin',
+        name: 'Авалин Калькулятор',
+        short_name: 'Авалин Калькулятор',
         description: 'Онлайн-калькулятор для расчета стоимости интерактивных проектов',
         theme_color: '#000000',
         display: 'standalone', // Позволяет прокрутку под safe-area
-        icons: [
-          {
-            src: 'pwa-192x192.png',
-            sizes: '192x192',
-            type: 'image/png'
-          },
-          {
-            src: 'pwa-512x512.png',
-            sizes: '512x512',
-            type: 'image/png'
-          }
-        ]
+        icons: []
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg}']

@@ -100,9 +100,9 @@ export function StepsIndicator() {
 
   // Пересчитываем стили при изменении темы
   const circleStyles = useMemo(() => {
-    // Определяем цвет для каждого шага
-    const getStepColor = (stepId: number) => {
-      if (stepId < currentStep) return '#5EE34C'; // Выполненные - зеленые
+  // Определяем цвет для каждого шага
+  const getStepColor = (stepId: number) => {
+    if (stepId < currentStep) return '#5EE34C'; // Выполненные - зеленые
       if (stepId === currentStep) {
         // Текущий шаг - темно-серый для темной темы, светло-серый для светлой (используется только для границы, основной цвет - градиент)
         return theme === 'dark' ? '#4A4A4A' : '#E5E7EB';

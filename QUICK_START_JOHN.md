@@ -73,3 +73,13 @@ john --show hash.txt
 
 
 
+
+
+
+
+
+
+
+
+
+

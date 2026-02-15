@@ -90,7 +90,7 @@ export function calculatePricing(
 }
 
 /**
- * Форматирует число как цену в рублях
+ * Форматирует число как цену в рублях (с символом валюты)
  */
 export function formatPrice(price: number): string {
   return new Intl.NumberFormat('ru-RU', {
@@ -98,5 +98,16 @@ export function formatPrice(price: number): string {
     currency: 'RUB',
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
+  }).format(price);
+}
+
+/**
+ * Форматирует число с пробелами в тысячах (для полей ввода стоимости)
+ */
+export function formatPriceThousands(price: number): string {
+  return new Intl.NumberFormat('ru-RU', {
+    useGrouping: true,
+    maximumFractionDigits: 0,
+    minimumFractionDigits: 0,
   }).format(price);
 }

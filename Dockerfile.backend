@@ -23,13 +23,3 @@ EXPOSE 3001
 
 # Запускаем backend
 CMD ["node", "backend/server.js"]
-
-
-
-
-
-
-
-
-
-
